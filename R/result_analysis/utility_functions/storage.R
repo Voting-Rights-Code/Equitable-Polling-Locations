@@ -5,6 +5,75 @@ library(yaml)
 options(googleAuthR.scopes.selected = "https://www.googleapis.com/auth/cloud-platform")
 library(googleCloudStorageR)
 
+# ------------------------------------------------------------------------------
+# What this file does
+#
+# An analysis script tells this file which files it made (outputs) and which
+# files it read (inputs). At the end of the run, one call uploads the outputs to
+# Google Cloud Storage with a manifest: a YAML file that lists the outputs and
+# says where every input came from.
+#
+# Where a run lands in the bucket
+#
+#   <STORAGE_BUCKET>/
+#   └── <STORAGE_BASE_DIR>/                    one per kind of analysis
+#       └── <CLOUD_STORAGE_ANALYSIS_NAME>/     one per analysis
+#           └── <CLOUD_STORAGE_DELIVERABLE>/   optional: one per thing delivered
+#               └── <datestamp>/               one per run
+#                   ├── analysis_manifest.yaml
+#                   ├── <outputs>
+#                   └── sources/               only when an input is uploaded
+#
+# Two examples:
+#
+#   equitable-polling-analysis/
+#   ├── equitable-polling-locations-analyses/        Basic_analysis.r
+#   │   └── <analysis name from the config>/
+#   │       └── 20261120-143000/
+#   └── precinct-distance-analyses/                  extract_precincts.r
+#       └── Monongalia_County_WV_precinct_analysis/
+#           └── distance_analysis/
+#               ├── 20261120-143000/
+#               └── 20261127-091200/                 a re-run adds a folder
+#
+# What is in the folder of a run, and why
+#
+#   analysis_manifest.yaml  The record of the run. It lists every output, and
+#                           every input with its kind (below). With it, a reader
+#                           can tell what the folder holds and how to make it
+#                           again.
+#   <outputs>               The files the run made: maps, plots, CSVs. They keep
+#                           their path below the local output folder.
+#   sources/                A copy of each input of the kind upload: one that is
+#                           not in git and is not census data. Without the copy,
+#                           a reader could not get that input.
+#
+# The three kinds of input
+#
+#   git     The file is in git and has no uncommitted change. The manifest
+#           records its path, and one `commit` for the run. Not uploaded: the
+#           path and the commit are enough to get it. An uncommitted change
+#           stops the run (see ALLOW_UNCOMMITTED_SOURCES).
+#   upload  The file is not in git. Uploaded under sources/.
+#   census  Census data. The manifest records the location and the census year.
+#           Not uploaded: the location and the year are enough to get it.
+#
+# Who sets what
+#
+#   STORAGE_BUCKET               the config
+#   CLOUD_STORAGE_ANALYSIS_NAME  the config
+#   STORAGE_BASE_DIR             the script: it is the same for every config
+#   CLOUD_STORAGE_DELIVERABLE    the script, with set_cloud_storage_deliverable()
+#   <datestamp>                  this file, from the time the run started
+#
+# What a script calls
+#
+#   add_graph_to_graph_file_manifest()          for each output. The plot and map
+#                                               functions call it for the script.
+#   add_source_to_graph_file_manifest()         for each input, before the read
+#   add_census_source_to_graph_file_manifest()  for each census input
+#   upload_graph_files_to_cloud_storage()       one time, at the end of the run
+# ------------------------------------------------------------------------------
 
 .result_analysis_dir = paste0(here(), "/result_analysis_outputs")
 .precinct_analysis_dir = paste0(here(), "/precinct_analysis_outputs")
@@ -17,21 +86,16 @@ STORAGE_BUCKET = NULL
 # See "predefinedAcl" under https://code.markedmondson.me/googleCloudStorageR/reference/gcs_upload.html
 STORAGE_PREDEFINED_ACL = "bucketLevel" # "private"
 
-# The folder inside STORAGE_BUCKET that this analysis uploads under. It is not a
-# local path and must not start with a "/". Each analysis script sets its own
-# folder before it loads its config. The folder varies by script, not by config.
+# <STORAGE_BASE_DIR> in the diagram. A folder in the bucket, not a local path:
+# it must not start with a "/". Unset stops the run.
 STORAGE_BASE_DIR = NULL
 
-# The name of this analysis in cloud storage
+# <CLOUD_STORAGE_ANALYSIS_NAME> in the diagram. Unset stops the run.
 CLOUD_STORAGE_ANALYSIS_NAME = NULL
 
-# The folder between the analysis name and the datestamp that names the thing
-# delivered, not the script that made it (e.g. "distance_analysis"). Each
-# analysis script sets its own value with set_cloud_storage_deliverable(), not
-# the config, because it varies by script; every script that uploads under
-# precinct-distance-analyses/ sets it. NULL or an empty string means unset.
-# Unlike STORAGE_BASE_DIR, unset does not stop the run: the upload path then has
-# three parts, without this folder.
+# <CLOUD_STORAGE_DELIVERABLE> in the diagram: the thing delivered, not the script
+# that made it. Every script that uploads under precinct-distance-analyses/ sets
+# it. NULL or "" is unset, and unset does not stop the run.
 CLOUD_STORAGE_DELIVERABLE <- NULL
 
 # The names that scripts set; a folder for a hand upload is not in the list.

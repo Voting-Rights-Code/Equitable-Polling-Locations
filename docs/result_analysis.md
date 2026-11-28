@@ -91,7 +91,40 @@ To write the output of analysis to the Google Cloud Cloud storage, at the end of
 | CLOUD_STORAGE_DELIVERABLE   | Optional. Adds the deliverable folder between the analysis name and the datestamp. A script sets it with `set_cloud_storage_deliverable()`, and the name must be in `KNOWN_DELIVERABLES` in `storage.R`. |
 | ALLOW_UNCOMMITTED_SOURCES   | Optional, default `FALSE`, for development runs only. Set it to `TRUE` before the first input is registered to continue with an input that has an uncommitted change. Do not commit a script or config that sets it. Do not deliver the outputs of a run that used it, because that run's manifest cannot reproduce them. |
 
-**Inputs:** a script can register the files and folders it reads, and the manifest records each one by kind. A `git` input is tracked by git and has no uncommitted change: the manifest records its path, a top-level `commit` field records the commit of the run, and the input is not uploaded. An `upload` input is not tracked by git, and is uploaded under `sources/`. A `census` input is one the script declares as census data: the manifest records its `location` and `census_year`, and it is not uploaded. An input in git that has an uncommitted change, staged or not, stops the run when it is registered. With `ALLOW_UNCOMMITTED_SOURCES`, it is recorded as `git` with `uncommitted: true` instead. The upload also stops if the commit of the checkout changed during the run. A file that a script writes and that is a registered input must be committed before the next run. For Monongalia, after `flag_state_provided_precincts.r` writes `block_precinct_assignment.gpkg`, or after a reconciliation step writes `location_precinct_mismatches.csv` or `precinct_polling_location_crosswalk.csv`, commit the file, or use `ALLOW_UNCOMMITTED_SOURCES` while the review is in progress. Do not deliver the outputs of a run that used `ALLOW_UNCOMMITTED_SOURCES`, because the manifest of that run cannot reproduce them.
+Each run uploads to a folder of its own in the bucket, laid out as below.
+
+```text
+<STORAGE_BUCKET>/
+└── <STORAGE_BASE_DIR>/                    one per kind of analysis
+    └── <CLOUD_STORAGE_ANALYSIS_NAME>/     one per analysis
+        └── <CLOUD_STORAGE_DELIVERABLE>/   optional: one per thing delivered
+            └── <datestamp>/               one per run
+                ├── analysis_manifest.yaml
+                ├── <outputs>
+                └── sources/               only when an input is uploaded
+
+Two examples:
+
+equitable-polling-analysis/
+├── equitable-polling-locations-analyses/        Basic_analysis.r
+│   └── <analysis name from the config>/
+│       └── 20261120-143000/
+└── precinct-distance-analyses/                  extract_precincts.r
+    └── Monongalia_County_WV_precinct_analysis/
+        └── distance_analysis/
+            ├── 20261120-143000/
+            └── 20261127-091200/                 a re-run adds a folder
+```
+
+**The three kinds of input**
+
+| Kind | When | The manifest records | Uploaded |
+|------|------|----------------------|----------|
+| `git` | The input is in git and has no uncommitted change. | Its path, and one `commit` for the run. | No. The path and the commit are enough to get it. |
+| `upload` | The input is not in git. | Its path, and its object name under `sources/`. | Yes, under `sources/`. |
+| `census` | The script declares it as census data. | Its path, `location` and `census_year`. | No. The location and the year are enough to get it. |
+
+An input in git that has an uncommitted change, staged or not, stops the run when it is registered. With `ALLOW_UNCOMMITTED_SOURCES` the input is recorded as `git` with `uncommitted: true` instead; do not deliver the outputs of such a run. The upload also stops if the commit of the checkout changed during the run.
 
 
 And at the end of the R file, add the following line:
@@ -133,5 +166,5 @@ sapply(orig_list_prepped, function(x)make_demo_dist_map(x, 'asian'))
 upload_graph_files_to_cloud_storage()
 ```
 
-By setting the above, any graph file written to using the functions found in `.../result_analysis/graph_functions.R` and `.../result_analysis/graph_functions.R` will be written locally in the `result_analysis_outputs/` as well as to Cloud Storage under the folder `equitable-polling-analysis:equitable-polling-locations-analyses/Basic_analysis.r/[DATESTAMP]/...`.
+By setting the above, any graph file written to using the functions found in `.../result_analysis/graph_functions.R` and `.../result_analysis/map_functions.R` will be written locally in the `result_analysis_outputs/` as well as to Cloud Storage under the folder `equitable-polling-analysis:equitable-polling-locations-analyses/Basic_analysis.r/[DATESTAMP]/...`.
 
