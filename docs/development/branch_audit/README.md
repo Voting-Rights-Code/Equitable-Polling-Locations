@@ -4,7 +4,7 @@ A working record of every branch on `origin`: what happened to its work, and
 whether to keep or delete it. It lives on `chore/branch-audit` and is not meant
 for `main`.
 
-Current as of **2026-10-04**, checked against `origin` after `git fetch --prune`
+Current as of **2026-11-28**, checked against `origin` (`git ls-remote --heads`)
 and against GitHub's open PR list.
 
 ## How we work on this
@@ -39,22 +39,50 @@ it is not tracked.
 
 | Column | Meaning |
 |---|---|
-| `Branch Name` | One row per branch on `origin`. The CSV mirrors the remote: when a branch is deleted, its row is removed. `chore/branch-audit` is left out on purpose, since it is this audit's own branch and a different kind of work. |
+| `Branch Name` | One row per branch on `origin`, including `chore/branch-audit`, this audit's own branch. The CSV mirrors the remote: when a branch is deleted, its row is removed. |
 | `Associated Milestone` | The [GitHub Milestone](https://github.com/Voting-Rights-Code/Equitable-Polling-Locations/milestones) the work belongs to. Blank if none. One exception: **`CVAP integration` is not a GitHub milestone.** It is a project that predates the milestone convention, added by hand so `feature/CVAP` and `feature/279-distance-data-census-type` are grouped. |
 | `Status` | `merged` (the work landed, even where git still calls the branch unmerged; see below), `not merged`, `epic branch`, or `TRUNK` (`main`, `dev`). |
 | `Merge notes` | Where it merged (`dev`, `dev/main`, or the epic it merged into), its open PR, or why it is being retired (`superseded on dev/main`, `stale`, `duplicate`, `one off script`, `scratch branch`). |
 | `Author` | Who owns the branch. |
 | `Final action` | `Keep`, `Delete`, or `DECIDE` (still needs a call). |
 
-Totals on 2026-10-04: **17 rows** (18 branches on `origin`, minus this audit's
-branch). **The Delete column is empty: nothing is awaiting deletion.**
+Totals on 2026-11-28: **15 rows**, one per branch on `origin`. **The Delete
+column is empty: nothing is awaiting deletion.**
 
 | Status | Keep | Delete | DECIDE |
 |---|---|---|---|
 | `TRUNK` | 2 | | |
 | `epic branch` | 3 | | |
 | `merged` | 1 | | |
-| `not merged` | 10 | | 1 |
+| `not merged` | 8 | | 1 |
+
+Between 2026-10-04 and 2026-11-28, four rows came off and two went on.
+
+Off: the Monongalia storage chain landed on `delivery/Monongalia_County`, and its
+branches were deleted on `origin`.
+
+| Branch | PR | Merged into | Merged at | Merge commit |
+|---|---|---|---|---|
+| `fix/na-blank-normalization` | #334 | `delivery/Monongalia_County` | 2026-10-15 | `7a57f2fa` (squash) |
+| `fix/335-manifest-tree-relative` | #341 | `feature/generalize_storage.R` | 2026-10-19 | `e8cb0b8e` |
+| `feature/340-precinct-snapshot-upload` | #343 | `feature/generalize_storage.R` | 2026-11-26 | `4f56035a` |
+| `feature/generalize_storage.R` | #332, see below | `delivery/Monongalia_County` | 2026-11-28 | `4ed3efa1` |
+
+`feature/generalize_storage.R` took three steps. #332 was merged into the epic early
+by mistake on 2026-11-26 (`1df63c93`) and reverted at once by #382 (`d9b953f0`). Its
+content was reviewed on #383, the revert of that revert, merged 2026-11-28
+(`347ccba9`). #343's work, which came later, followed in the local merge `4ed3efa1`.
+
+On: `chore/branch-audit` (this audit, now listed) and
+`feature/380-deliverable-folder` (draft PR #381 into the epic).
+
+Four branches were created and deleted in the same window, so they never had rows:
+`feature/376-clean-up-tracking` (#378, squash-merged into
+`feature/generalize_storage.R` as `82b5341a`), `revert-332-feature/generalize_storage.R`
+(#382), `revert-382-revert-332-feature/generalize_storage.R` (#383), and
+`docs/371-post-release-doc-fixes` (#375 into `dev`, `7ae1dddd`).
+
+### The 2026-10-04 pass
 
 Four rows came off on 2026-10-04. Three were branches that merged and were then
 deleted on `origin`:
@@ -118,54 +146,19 @@ check for dependents"); none had any, and all 9 open PRs survived the sweep.
 
 ## Where things stand
 
-### Open PRs — 7
+### Open PRs — 4
 
 | PR | Branch → base | Author | Notes |
 |---|---|---|---|
 | #54 | `feature/modular-distance-calculations` → `main` | orthorhombic | draft, opened 2024-09 |
 | #56 | `OSM_GMaps_Compare` → `main` | jmlar | outside contributor, opened 2024-10 |
 | #198 | `feature/CVAP` → `main` | Amasus | epic |
-| #332 | `feature/generalize_storage.R` → `delivery/Monongalia_County` | Amasus | R stack |
-| #334 | `fix/na-blank-normalization` → `delivery/Monongalia_County` | antisocialscientist | R stack |
-| #341 | `fix/335-manifest-tree-relative` → `feature/generalize_storage.R` | abd1tus | R stack |
-| #343 | `feature/340-precinct-snapshot-upload` → `fix/335-manifest-tree-relative` | abd1tus | R stack |
+| #381 | `feature/380-deliverable-folder` → `delivery/Monongalia_County` | abd1tus | draft, Monongalia milestone (#380) |
 
-The R stack's root moved twice in four days. The two moves worked differently,
-and the difference is the whole lesson:
-
-1. **2026-09-24** — #329 merged `feature/276-R-clean-up` into
-   `feature/optimization_output_maps` (merge commit `f8ba9a66`), and the head
-   branch was deleted, so #330, #332 and #334 retargeted from it to
-   `feature/optimization_output_maps`. This was GitHub's automatic retarget.
-2. **2026-09-27** — `feature/optimization_output_maps` was deleted, and #330,
-   #332 and #334 **closed unmerged** (`closedAt` 00:43:20–22Z, `mergedAt`
-   null). They did *not* retarget. Recovering them took three manual steps:
-   push the branch back at `f8ba9a66`, `gh pr reopen` each PR, then
-   `gh pr edit <n> --base delivery/Monongalia_County`. They now go straight to
-   the epic, which is where the R stack was always meant to land.
-
-Why the second delete closed them instead of retargeting: the automatic
-retarget keys off a *merged PR whose head was the deleted branch*. The branch's
-own PR, #312, had merged on 07-29, but the branch then kept taking work (#323,
-#326, #329) that no merged PR from it ever covered, so by 09-27 the deletion
-was disconnected from any merge and the dependents simply closed. Do not rely
-on the automatic retarget for a branch that has kept moving since its own PR
-merged. Retarget the dependents by hand first — see "Before deleting, check for
-dependents" below.
-
-#332 and #334 are tens of commits behind the epic, which does not block them;
-they do not need the epic merged into them first.
-
-**Mergeability and merge order for the R stack are not tracked here.** They
-live in `docs/development/monongalia_cleanup_plan.md` on the epic, which holds
-the stack diagram, the merge SOP and the order of work. Do not re-derive any of
-it in this file, and do not record a mergeable/conflicted verdict here — it goes
-stale the moment the epic moves, and two copies disagreeing is worse than one.
-
-As of 2026-10-04 that plan is itself a day stale: it says "checked against
-`origin` on 2026-09-28", but #368 merged on 09-29, so it still lists #368 as an
-open child of the epic. Anyone picking the R stack back up should re-check it
-against the epic's current tip first, as the plan's own header instructs.
+**Merge order for the Monongalia epic is not tracked here.** It lives in
+`docs/development/monongalia_cleanup_plan.md` on the epic. Do not re-derive it in
+this file, and do not record a mergeable/conflicted verdict here: it goes stale
+the moment the epic moves, and two copies disagreeing is worse than one.
 
 ### Epic branches — 3
 
@@ -190,14 +183,21 @@ Delivery branches can deliberately skip `dev`: `delivery/*` branches are
 sometimes cut straight from `main` so a client delivery isn't tied to unrelated
 `dev` work.
 
-### Kept, not merged, no open PR — 4
+### Kept, not merged, no open PR — 5
 
-Marked Keep in the CSV. All four are parked work:
+Marked Keep in the CSV:
 
-- `feature/279-distance-data-census-type` (CVAP integration)
-- `feature/add_config` (`epic-driving-time-metric`)
-- `feature/OSM_GMaps_compare` (distinct from the 2024 `OSM_GMaps_Compare`)
-- `feature/RDH-pop` (RDH block-level population data)
+- `chore/branch-audit`: this audit. Not meant for `main`.
+- `feature/279-distance-data-census-type` (CVAP integration): parked.
+- `feature/add_config` (`epic-driving-time-metric`): **holds the only copy of the
+  Monongalia driving-time config template**,
+  `datasets/configs/Monongalia_County_WV_driving_original_configs/config_template_Monongalia_log_drive.yaml_template`
+  (`c073c9f3`, 2026-07-05). It was cut from `feature/driving-time-metric` at
+  `a0c4deba`. The Monongalia results the precinct analysis reads were generated from
+  configs this template makes. Do not delete it until the template lands on
+  `feature/driving-time-metric`.
+- `feature/OSM_GMaps_compare` (distinct from the 2024 `OSM_GMaps_Compare`): parked.
+- `feature/RDH-pop` (RDH block-level population data): parked.
 
 ### Still to decide — 1
 
@@ -226,6 +226,15 @@ test misses a branch that a later merge into its target swept up. Running both
 also catches work committed to a branch *after* it merged: that is how
 `feature/optimization_output_maps` was found holding #323 and #326, which never
 reached the delivery branch until `9242535f` on 2026-09-08.
+
+Ancestry can also say yes when the content is gone. A merge that is later
+reverted leaves its commits in the target's history, so `--is-ancestor` passes,
+but the revert removed their changes. Merging the same branch again does not
+bring them back. Example: on 2026-07-12 `fix/anomally_flagging` carried the
+driving-time commits (through `6af31427`) into `delivery/Monongalia_County`, and
+the merge was reverted on 07-13 (`1fc586e6`). The epic's history still contains
+those commits, but none of their code: there is no `apply_metric` in its
+`python/`. When ancestry passes, still check that the content is there.
 
 Three more checks that each prevented a wrong conclusion:
 
