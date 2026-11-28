@@ -5,29 +5,69 @@ the history; this file holds only what is still to do and what is still live.
 
 Checked against `origin` on **2026-11-28**. Re-check before acting if time has passed.
 
-**Working plan, not documentation.** The cleanup PR (step 4) deletes it.
+**Working plan, not documentation.** The cleanup PR (step 6) deletes it.
 
 ## Where things stand
 
 - The epic holds the precinct pipeline and the storage chain (#332, #341, #343, #378).
 - It is 3 commits behind `dev`, all docs (#375).
 - One PR is open against it: #381, the deliverable folder (draft).
-- `feature/376-clean-up-tracking` is left over from #378, which has merged. Delete it.
+- It cannot produce driving-time results: see "Where the Monongalia model inputs came
+  from".
 
 ## Order of work
 
-1. **Land the open work below, in any order.** Everything in "Must land" goes in
-   before the epic goes to `dev`.
-2. **Final run.** Merge `dev` in, then run
-   `extract_precincts.r Monongalia_County_WV.r` on the epic with ORS up. This is the
-   first upload to the real bucket. It regenerates the four `*_optimized_*` heat
-   maps, where 55 zero-population blocks change destination from what was
-   delivered. ADR 0003 records why.
-3. **Verify the bucket.** Under
+Two tracks run side by side, then meet at step 1.
+
+**Track D: the driving-time epic** (`feature/driving-time-metric`)
+
+- **D1.** Merge `feature/add_config` into `feature/driving-time-metric`. One commit:
+  the Monongalia driving-time config template (its only copy) and the `metric:` line
+  in the example template.
+- **D2.** Finish the driving-time epic, including #307's solver, DB and shared R
+  changes.
+- **D3.** Rerun Monongalia on the DB path, after #307. Import the configs (generated
+  from the D1 template), potential locations and driving distances, then run
+  `model_run_db_cli`. The July 13 results use the old `distance_m` name, so they go
+  stale when #307 lands, whether or not they exist locally.
+- **D4.** Driving-time → `dev`.
+
+**Track M: Monongalia work that does not need driving-time** (on this epic)
+
+- **M1.** #381, the deliverable folder (#380 parts 1 and 2).
+- **M2.** #340 Follow-up 3: the flagged-precinct layers upload from
+  `flag_state_provided_precincts.r`; the 2A/2B PNG is uploaded by hand and its
+  object path posted on #340.
+- **M3.** #340 Follow-up 2, first half: the route geojson joins the main run's upload.
+
+**Any time:** #377, the precinct workflow docs. Its inputs table changes when #379
+lands.
+
+**Then, in order**
+
+1. **`dev` → this epic, with a guard.** Needs D4. On 2026-07-12 the epic merged the
+   driving-time commits through `fix/anomally_flagging`, and reverted them on 07-13
+   (`1fc586e6`). A plain merge keeps that revert: a dry run on 2026-11-28 dropped
+   every `metric` reference from `model_config.py` and `model_run.py`, without a
+   conflict. Take `dev`'s version of the driving-time files during the merge, then
+   check that `git diff dev delivery/Monongalia_County -- python/solver/` is empty.
+2. **#307's precinct part.** `flagged_optimized_distant_blocks()`
+   (`precinct_shape_functions.r`) reads the renamed column, the `distance_m / 60`
+   TODO goes, and the two `optimized_distance_flagged_blocks_*` CSVs write the column
+   under its new name.
+3. **#379, DB inputs.** `extract_precincts.r` reads the D3 run from the DB and
+   records its `model_run_id`. Decide whether the git copies from #378 stay (and get
+   refreshed from D3 for CSV mode) or go, per #379 section C.
+4. **Final run, in DB mode.** Merge `dev` in again if it has moved, then run
+   `extract_precincts.r Monongalia_County_WV.r` with ORS up. This is the first
+   upload to the real bucket. It regenerates the four `*_optimized_*` heat maps,
+   where 55 zero-population blocks change destination from what was delivered.
+   ADR 0003 records why.
+5. **Verify the bucket.** Under
    `precinct-distance-analyses/Monongalia_County_WV_precinct_analysis/distance_analysis/<datestamp>/`:
-   every output, the route geojson, and `analysis_manifest.yaml`, with every manifest
-   entry matching an object. Do not start step 4 until this is confirmed.
-4. **Cleanup PR** (#340, Follow-up 2, second half: outputs out of git):
+   every output, the route geojson, and `analysis_manifest.yaml`, with every
+   manifest entry matching an object. Do not start step 6 until this is confirmed.
+6. **Cleanup PR** (#340 Follow-up 2, second half: outputs out of git):
    - Narrow the `.gitignore` rule `!precinct_analysis_outputs/**/*` to the two
      reconciliation files, which hold human decisions rather than run output:
      `location_precinct_mismatches.csv` (hand-reviewed each round; its git history
@@ -36,21 +76,41 @@ Checked against `origin` on **2026-11-28**. Re-check before acting if time has p
      `extract_precincts.r`). Their long-term home is #372.
    - `git rm --cached` the other outputs, including the geojson.
    - Delete this file.
-5. **Epic → `dev`**, with a merge commit. The cleanup lands first, so the outputs
-   never reach `dev`'s tree.
+7. **This epic → `dev`**, with a merge commit. The cleanup lands first, so the
+   outputs never reach `dev`'s tree. Step 1's check is what stops this merge
+   deleting `metric` support from `dev`.
+8. **Close the tickets** listed under "Tickets to close by hand".
 
 ## Must land
 
-| Ticket | What |
-|---|---|
-| #340, Follow-up 2 | The route geojson joins the main run's upload (before step 2). Then the outputs leave git (step 4). |
-| #340, Follow-up 3 | `flag_state_provided_precincts.r` uploads the flagged-precinct layers. The precinct 2A/2B PNG is uploaded once by hand, and its object path is posted on #340. |
-| #380 | Part 1: the deliverable folder. Part 2: inputs tracked in git are recorded in the manifest by path and commit, not uploaded. Both in PR #381. |
-| #379 | `extract_precincts.r` reads its model inputs from the DB or CSV, and records their `model_run_id`. |
-| #377 | Document the precinct analysis workflow. |
-| #307 | In the driving-time epic. `results.csv`'s `distance_m` holds seconds for driving-time runs; #307 renames it. Once it lands, `flagged_optimized_distant_blocks()` (`precinct_shape_functions.r`, the `distance_m / 60` TODO) reads the renamed column, and the two `optimized_distance_flagged_blocks_*` CSVs stop labeling seconds as `distance_m`. Before step 2. |
+| Ticket | What | Step |
+|---|---|---|
+| #380 | Part 1: the deliverable folder. Part 2: inputs tracked in git are recorded in the manifest by path and commit, not uploaded. Both in PR #381. | M1 |
+| #340, Follow-up 3 | Flagged-precinct layers upload; 2A/2B PNG uploaded by hand, path posted on #340. | M2 |
+| #340, Follow-up 2 | Route geojson joins the upload (M3); outputs leave git (step 6). | M3, 6 |
+| #307 | `results.csv`'s `distance_m` holds seconds for driving-time runs; #307 renames it. Core in the driving-time epic; the precinct consumer here. | D2, 2 |
+| #379 | `extract_precincts.r` reads its model inputs from the DB or CSV, and records their `model_run_id`. | 3 |
+| #377 | Document the precinct analysis workflow. | Any time |
 
 Decided, so not on this list: the optimization run stays required (#340, 2026-11-28).
+
+## Where the Monongalia model inputs came from
+
+This epic cannot produce the driving-time results `extract_precincts.r` reads: it has
+no `metric` support. They came from the driving-time epic. Git does not record this,
+because the files are gitignored; the evidence is the local reflog and `logs/`, on
+Susama's machine only.
+
+- **Configs:** `Monongalia_County_WV_metric_driving_distance.yaml` and
+  `..._metric_driving_time.yaml`, generated 2026-07-05 from
+  `config_template_Monongalia_log_drive.yaml_template`. That template is committed only
+  on `feature/add_config` (`c073c9f3`). The generated `.yaml` files are not in git.
+- **Driving distances and solver runs:** 2026-07-13, with `feature/driving-time-metric`
+  checked out at `19c4258e`. Distances 10:40–10:50 UTC, solver runs 11:57–11:59 UTC.
+- **Into git:** the results and driving distances were committed to this epic on
+  2026-11-08 (`b0140e15`, #378) as a stopgap copy.
+
+D3 replaces these results with a run recorded in the DB.
 
 ## Related, not blocking
 
