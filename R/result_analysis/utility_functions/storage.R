@@ -34,9 +34,9 @@ CLOUD_STORAGE_ANALYSIS_NAME = NULL
 # three parts, without this folder.
 CLOUD_STORAGE_DELIVERABLE <- NULL
 
-# Every deliverable that exists. A new deliverable adds its name here, so that a
-# misspelled name stops the run instead of making a second folder in the bucket.
-KNOWN_DELIVERABLES <- c("distance_analysis", "flagged_precincts", "precinct_2_a_b_split")
+# The names that scripts set; a folder for a hand upload is not in the list.
+# A name not in the list stops the run, so a misspelling makes no second folder.
+KNOWN_DELIVERABLES <- c("distance_analysis", "flagged_precincts")
 
 # An input in git with an uncommitted change stops the run: the manifest says
 # "this input at this commit", and the copy on disk is not that copy. A developer
