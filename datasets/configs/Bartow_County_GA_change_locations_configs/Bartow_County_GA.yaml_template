@@ -21,6 +21,7 @@ max_min_mult: 5 #scalar >= 1
 maxpctnew: 0 # in interval [0,1]
 minpctold: 0 # in interval [0,1]
 driving: False
+metric: haversine # haversine | driving_distance | driving_time
 log_distance: True
 penalized_sites: null
 
