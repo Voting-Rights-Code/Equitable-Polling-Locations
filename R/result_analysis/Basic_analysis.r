@@ -187,7 +187,7 @@ if(!HISTORICAL_FLAG){
 
     #Make the graphs that do not require a unique unit
 
-    #Plot which precincts are used for each number of polls
+    #Plot which precincts are used for each run
     plot_precinct_persistence(potential_output_df_list$precinct_distances)
 
     #plot distance v density graphs and regressions
@@ -237,7 +237,7 @@ if (!is.null(orig_flag_strs)) {
 #plot distance v density graphs and regressions
 plot_population_densities(orig_regression_data)
 
-#Plot which precincts are used for each number of polls
+#Plot which precincts are used for each run
 plot_precinct_persistence(orig_output_df_list$precinct_distances)
 
 #plot distance v density graphs and regressions

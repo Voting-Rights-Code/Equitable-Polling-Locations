@@ -506,7 +506,12 @@ def insert_driving_distances(
     driving_distances_df: driving distance data frame with id_orig, id_dest, and distance_m columns
 
     Raises
-    ValueError - if anything goes wrong (missing file, bad format, missing data)
+    ValueError - if driving_distances_df is missing any of the id_orig, id_dest, or
+        distance_m COLUMNS. 
+    
+    Notes
+    This function does not check for for row level completeness. filter_distance_data enforces 
+    completeness at model-run time
 
     Returns
     The original dataframe with the distance_m column populated with the driving distances.
@@ -771,10 +776,9 @@ def apply_metric(config: PollingModelConfig, distance_df: pd.DataFrame) -> pd.Da
     return distance_df
 
 
-# pylint: disable-next=unused-argument
-def filter_distance_data(config: PollingModelConfig, distance_df: pd.DataFrame, for_alpha: bool, log: bool):
+def filter_distance_data(config: PollingModelConfig, distance_df: pd.DataFrame, for_alpha: bool):
     '''
-    Reads the intermediate data frame from file, and pull the relevant rows.
+    Reads the intermediate data frame from file, and pull the relevant rows for the config.
     Notes:
         - This this function is called twice, once for calculating alpha and once for
           the base data set.
@@ -826,11 +830,7 @@ def filter_distance_data(config: PollingModelConfig, distance_df: pd.DataFrame, 
     if any(pop_df>1):
         raise ValueError(f'Some id_orig has multiple associated populations from {config.config_file_path}')
 
-    # Raise error if any distance is missing (null) for this config's locations.
-    # Negative values are NOT rejected here: filter runs downstream of the log
-    # transform, where a negative distance_m is log(sub-1), a legitimately small
-    # distance. Raw negatives are rejected earlier, at ingestion in
-    # build_distance_data (_reject_negative_metric_values). See issue #295.
+    # Raise error if any distance is missing (null).
     invalid_mask = pd.isnull(filtered_distance_df.distance_m)
     if invalid_mask.any():
         # indicate destinations and origins lacking a valid driving distance

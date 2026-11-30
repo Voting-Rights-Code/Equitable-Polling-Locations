@@ -138,7 +138,7 @@ def test_clean_data(testing_config_driving, location_df_with_driving):
     print(driving_locations_results_dest_types)
 
     # Check that clean_data removes bad types when for_alpha is False
-    cleaned_data_df = model_data.filter_distance_data(testing_config_driving, location_df_with_driving, False, False)
+    cleaned_data_df = model_data.filter_distance_data(testing_config_driving, location_df_with_driving, False)
     cleaned_data_bad_types_df = cleaned_data_df[cleaned_data_df['location_type'].isin(testing_config_driving.bad_types)]
     num_cleaned_bad_types = len(cleaned_data_bad_types_df)
 
@@ -147,7 +147,7 @@ def test_clean_data(testing_config_driving, location_df_with_driving):
     )
 
     # Check that clean_data with alpha set to true removes all location_types that contain 'Potential' or 'centroid'
-    cleaned_data_with_alpha_df = model_data.filter_distance_data(testing_config_driving, location_df_with_driving, True, False)
+    cleaned_data_with_alpha_df = model_data.filter_distance_data(testing_config_driving, location_df_with_driving, True)
     unique_location_types = cleaned_data_with_alpha_df['location_type'].unique()
 
     assert not any('Potential' in s or 'centroid' in s for s in unique_location_types), (
@@ -191,7 +191,7 @@ def test_filter_distance_data_allows_negative_distance(
     where a negative is log(sub-1), not invalid data. See issue #295.
     '''
     surviving = model_data.filter_distance_data(
-        testing_config_driving, location_df_with_driving, False, False)
+        testing_config_driving, location_df_with_driving, False)
     orig = surviving.iloc[0][DISTANCE_ID_ORIG]
     dest = surviving.iloc[0][DISTANCE_ID_DEST]
 
@@ -200,14 +200,14 @@ def test_filter_distance_data_allows_negative_distance(
     poisoned.loc[cell, DISTANCE_DISTANCE_M] = -0.5
 
     # Should not raise: a negative log-distance is legitimate.
-    model_data.filter_distance_data(testing_config_driving, poisoned, False, False)
+    model_data.filter_distance_data(testing_config_driving, poisoned, False)
 
 
 def test_filter_distance_data_allows_zero_distance(
         testing_config_driving, location_df_with_driving):
     ''' 0 is a legitimate same-point distance and must not raise. '''
     surviving = model_data.filter_distance_data(
-        testing_config_driving, location_df_with_driving, False, False)
+        testing_config_driving, location_df_with_driving, False)
     orig = surviving.iloc[0]['id_orig']
     dest = surviving.iloc[0]['id_dest']
 
@@ -216,7 +216,7 @@ def test_filter_distance_data_allows_zero_distance(
     df.loc[cell, 'distance_m'] = 0.0
 
     # Should not raise.
-    model_data.filter_distance_data(testing_config_driving, df, False, False)
+    model_data.filter_distance_data(testing_config_driving, df, False)
 
 
 def test_load_driving_distances_csv_tolerates_duration_column(tmp_path):

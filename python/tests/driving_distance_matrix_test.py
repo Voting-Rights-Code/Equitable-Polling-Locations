@@ -15,15 +15,22 @@ from python.utils.driving_distance_matrix import (
     _emit,
     _reject_negative_metric_values,
     build_distance_matrix,
-    estimate_origin,
-    get_missing_origins,
+    get_origins_with_blank_distances,
     matrix_response_to_long_df,
-    resume_from_partial_output,
+    identify_unmatched_pairs,
 )
 from python.utils.ors_client import OrsMatrixError
 
+# Two origins, one destination — coordinates are arbitrary; not exercised
+# by anything using this constant.
+SAMPLE_LOCATIONS = {
+    's0': [-84.0000, 33.9500],
+    's1': [-84.0000, 33.9510],
+    'd':  [-84.1000, 34.0000],
+}
 
-class TestGetMissingOrigins:
+
+class TestGetOriginsWithBlankDistances:
     '''Identify origins with any null driving distance.'''
 
     def test_returns_origins_with_at_least_one_null(self):
@@ -32,7 +39,7 @@ class TestGetMissingOrigins:
             'id_dest': ['x', 'y', 'x', 'y', 'x'],
             'distance_m': [10.0, None, 20.0, 30.0, None],
         })
-        assert get_missing_origins(df) == {'a', 'c'}
+        assert get_origins_with_blank_distances(df) == {'a', 'c'}
 
     def test_returns_empty_set_when_none_missing(self):
         df = pd.DataFrame({
@@ -40,7 +47,7 @@ class TestGetMissingOrigins:
             'id_dest': ['x', 'x'],
             'distance_m': [10.0, 20.0],
         })
-        assert get_missing_origins(df) == set()
+        assert get_origins_with_blank_distances(df) == set()
 
 
 class TestMatrixResponseToLongDf:
@@ -77,47 +84,8 @@ class TestMatrixResponseToLongDf:
         assert b_y == 40.0
 
 
-class TestEstimateOrigin:
-    '''Snap an unroutable origin to its nearest routable haversine neighbor.
-
-    The neighbor must be within 1000 m haversine; the estimated driving distance
-    is (neighbor's driving distance) + (haversine offset).
-    '''
-
-    def test_snaps_to_nearest_within_1km(self):
-        # Coordinates: ``[longitude, latitude]``.
-        locations = {
-            'bad': [-84.000, 33.9500],
-            'good1': [-84.000, 33.9510],   # ~111 m north of bad
-            'good2': [-84.005, 34.0000],   # ~5.5 km away - out of range
-        }
-        known_df = pd.DataFrame({
-            'id_orig': ['good1', 'good1', 'good2', 'good2'],
-            'id_dest': ['dest1', 'dest2', 'dest1', 'dest2'],
-            'distance_m': [100.0, 200.0, 9999.0, 9998.0],
-            'duration_s': [10.0, 20.0, 999.0, 998.0],
-        })
-        result = estimate_origin('bad', known_df, locations)
-        assert set(result.columns) >= {'id_orig', 'id_dest', 'distance_m'}
-        assert set(result['id_dest']) == {'dest1', 'dest2'}
-        # Only good1 is in range; estimate ~ 100 + ~111 = ~211 for dest1.
-        dest1_row = result[result['id_dest'] == 'dest1'].iloc[0]
-        assert 200 < dest1_row['distance_m'] < 250
-
-    def test_returns_empty_when_no_neighbor_in_range(self):
-        locations = {
-            'bad': [-84.000, 33.9500],
-            'far_only': [-83.000, 34.5000],   # ~80 km away
-        }
-        known_df = pd.DataFrame({
-            'id_orig': ['far_only'], 'id_dest': ['dest1'], 'distance_m': [5000.0], 'duration_s': [500.0],
-        })
-        result = estimate_origin('bad', known_df, locations)
-        assert len(result) == 0
-
-
 class TestBuildDistanceMatrix:
-    '''Top-level orchestration: batch, retry, snap, reshape.'''
+    '''Top-level orchestration: batch, retry, reshape.'''
 
     @patch('python.utils.driving_distance_matrix.query_matrix')
     def test_returns_long_form_for_single_batch(self, mock_query):
@@ -181,12 +149,28 @@ class TestBuildDistanceMatrix:
             assert call.args[2] == expected_directions_url
 
 
-class TestResumeFromPartialOutput:
-    '''Partial-CSV resume: skip pairs already populated, do not silently exit.
+class TestUnroutableOriginsAreDropped:
+    '''An unroutable origin yields no rows — never a fabricated estimate.'''
 
-    Fixes the upstream geolib bug where an existing partial output caused
-    get_all_distances to return after printing missing origins (no work done).
-    '''
+    @patch('python.utils.driving_distance_matrix.query_matrix')
+    def test_unroutable_origin_rows_are_dropped_not_fabricated(self, mock_query):
+        '''An origin ORS cannot route gets no row at all — not null, not estimated.'''
+        # s0 routes, s1 doesn't
+        mock_query.return_value = {'distance': [[100.0], [np.nan]], 'duration': [[12.0], [np.nan]]}
+        log_fh = io.StringIO()
+        df = build_distance_matrix(
+            locations=SAMPLE_LOCATIONS,
+            source_ids=['s0', 's1'],
+            dest_ids=['d'],
+            matrix_url='http://ors:8082/ors/v2/matrix/driving-car',
+            log_fh=log_fh, verbosity=0,
+        )
+        assert set(df['id_orig']) == {'s0'}
+        assert df['distance_m'].notna().all()
+
+
+class TestIdentifyUnmatchedPairs:
+    '''Identify (id_orig, id_dest) pairs missing from an existing output CSV.'''
 
     def test_returns_existing_pairs_unchanged_and_remaining_pairs_to_fetch(self, tmp_path):
         existing_csv = tmp_path / 'partial.csv'
@@ -196,7 +180,7 @@ class TestResumeFromPartialOutput:
             'distance_m': [100.0, 200.0],
         }).to_csv(existing_csv, index=False)
 
-        existing_df, remaining_pairs = resume_from_partial_output(
+        existing_df, remaining_pairs = identify_unmatched_pairs(
             existing_csv,
             source_ids=['a', 'b'],
             dest_ids=['x', 'y'],
@@ -206,13 +190,37 @@ class TestResumeFromPartialOutput:
         assert set(remaining_pairs) == {('b', 'x'), ('b', 'y')}
 
     def test_returns_empty_existing_when_file_absent(self, tmp_path):
-        existing_df, remaining_pairs = resume_from_partial_output(
+        existing_df, remaining_pairs = identify_unmatched_pairs(
             tmp_path / 'absent.csv',
             source_ids=['a'],
             dest_ids=['x'],
         )
         assert existing_df.empty
         assert set(remaining_pairs) == {('a', 'x')}
+
+    def test_numeric_geoids_already_present_are_recognized(self, tmp_path):
+        '''Numeric-looking GEOIDs must match str source_ids so they're recognized as already present.
+        pd.read_csv infers id_orig as int64 for numeric census-block GEOIDs, silently preventing a match
+        due to type mismatch.
+        '''
+        existing_csv = tmp_path / 'partial.csv'
+        pd.DataFrame({
+            'id_orig': ['540610120004019', '540610120004019'],
+            'id_dest': ['University High School', 'Triune-Halleck VFD'],
+            'distance_m': [100.0, 200.0],
+        }).to_csv(existing_csv, index=False)
+
+        existing_df, remaining_pairs = identify_unmatched_pairs(
+            existing_csv,
+            source_ids=['540610120004019'],
+            dest_ids=['University High School', 'Triune-Halleck VFD'],
+        )
+        # The CSV already covers every requested pair, so nothing remains.
+        assert remaining_pairs == []
+        # id_orig must load as str (not int64) so the CLI's later concat +
+        # drop_duplicates keys match the freshly-fetched str ids.
+        assert existing_df['id_orig'].dtype == object
+        assert existing_df['id_orig'].iloc[0] == '540610120004019'
 
 
 class TestEmitHelper:
@@ -253,7 +261,7 @@ class TestEmitHelper:
 
 
 class TestVerbosityGating:
-    '''build_distance_matrix writes per-batch + snap + retry events at the right levels.'''
+    '''build_distance_matrix writes per-batch + retry events at the right levels.'''
 
     @patch('python.utils.driving_distance_matrix.query_matrix')
     def test_per_batch_in_log_but_not_screen_at_default(self, mock_query, capsys):
@@ -307,47 +315,6 @@ class TestVerbosityGating:
         )
         assert 'retrying source a' in capsys.readouterr().out
 
-    @patch('python.utils.driving_distance_matrix.query_matrix')
-    def test_snap_success_emits_at_default_level(self, mock_query, capsys):
-        '''When ORS routes some pairs but a source has none, snap emits at default level.'''
-        # Two sources, one dest. Second source returns NaN -> 'missing'.
-        mock_query.return_value = {'distance': [[100.0], [np.nan]], 'duration': [[12.0], [np.nan]]}
-        # The two sources are within 1km haversine so snap finds a neighbor.
-        log_fh = io.StringIO()
-        build_distance_matrix(
-            locations={
-                's0': [-84.0000, 33.9500],
-                's1': [-84.0000, 33.9510],  # ~111m north of s0
-                'd':  [-84.1000, 34.0000],
-            },
-            source_ids=['s0', 's1'],
-            dest_ids=['d'],
-            matrix_url='http://ors:8082/ors/v2/matrix/driving-car',
-            log_fh=log_fh, verbosity=0,
-        )
-        assert 'snapped to nearest haversine neighbor' in log_fh.getvalue()
-        assert 'snapped to nearest haversine neighbor' in capsys.readouterr().out
-
-    @patch('python.utils.driving_distance_matrix.query_matrix')
-    def test_snap_fail_emits_at_default_level(self, mock_query, capsys):
-        '''When no in-range neighbor exists, the fail message emits at default level.'''
-        mock_query.return_value = {'distance': [[100.0], [np.nan]], 'duration': [[12.0], [np.nan]]}
-        # The second source is ~80km away — no in-range neighbor.
-        log_fh = io.StringIO()
-        build_distance_matrix(
-            locations={
-                's0': [-84.0000, 33.9500],
-                's1': [-83.0000, 34.5000],
-                'd':  [-84.1000, 34.0000],
-            },
-            source_ids=['s0', 's1'],
-            dest_ids=['d'],
-            matrix_url='http://ors:8082/ors/v2/matrix/driving-car',
-            log_fh=log_fh, verbosity=0,
-        )
-        assert 'no neighbor within 1km, dropped' in log_fh.getvalue()
-        assert 'no neighbor within 1km, dropped' in capsys.readouterr().out
-
 
 class TestRejectNegativeMetricValues:
     '''A negative distance_m OR duration_s is invalid and raises; 0/positive/null pass.'''
@@ -389,7 +356,7 @@ class TestBuildMatrixNegativeHandling:
 
     @patch('python.utils.driving_distance_matrix.query_matrix')
     def test_negative_distance_raises(self, mock_query):
-        # s1's cell is negative -> invalid data, must abort the build (not snap).
+        # s1's cell is negative -> invalid data, must abort the build.
         mock_query.return_value = {'distance': [[100.0], [-1.0]], 'duration': [[12.0], [24.0]]}
         log_fh = io.StringIO()
         with pytest.raises(ValueError, match='negative'):
@@ -443,30 +410,8 @@ class TestResumeEmptyFrameHasDuration:
     '''Resuming from a missing file yields the 4-column schema.'''
 
     def test_missing_file_returns_four_column_frame(self, tmp_path):
-        existing_df, remaining = resume_from_partial_output(
+        existing_df, remaining = identify_unmatched_pairs(
             str(tmp_path / 'nope.csv'), source_ids=['a'], dest_ids=['x'],
         )
         assert list(existing_df.columns) == ['id_orig', 'id_dest', 'distance_m', 'duration_s']
         assert remaining == [('a', 'x')]
-
-
-class TestEstimateOriginCarriesDuration:
-    '''Snapped origins inherit the chosen neighbor's duration_s.'''
-
-    def test_snapped_origin_has_duration(self):
-        df = pd.DataFrame({
-            'id_orig': ['s0'],
-            'id_dest': ['d'],
-            'distance_m': [100.0],
-            'duration_s': [12.0],
-        })
-        locations = {
-            's0': [-84.0000, 33.9500],
-            's1': [-84.0000, 33.9510],  # ~111m from s0, in range
-            'd':  [-84.1000, 34.0000],
-        }
-        result = estimate_origin('s1', df, locations)
-        assert set(result.columns) == {'id_orig', 'id_dest', 'distance_m', 'duration_s'}
-        row = result.iloc[0]
-        assert row['duration_s'] == 12.0          # neighbor's duration carried as-is
-        assert row['distance_m'] > 100.0          # distance gets the haversine offset
