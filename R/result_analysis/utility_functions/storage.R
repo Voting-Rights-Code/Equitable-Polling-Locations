@@ -61,10 +61,10 @@ library(googleCloudStorageR)
 # Who sets what
 #
 #   STORAGE_BUCKET               the config
-#   CLOUD_STORAGE_ANALYSIS_NAME  the config
+#   CLOUD_STORAGE_ANALYSIS_NAME  the config, or the script when it has no config
 #   STORAGE_BASE_DIR             the script: it is the same for every config
 #   CLOUD_STORAGE_DELIVERABLE    the script, with set_cloud_storage_deliverable()
-#   <datestamp>                  this file, from the time the run started
+#   <datestamp>                  this file, from the time the manifest is made (UTC)
 #
 # What a script calls
 #
@@ -98,7 +98,7 @@ CLOUD_STORAGE_ANALYSIS_NAME = NULL
 # it. NULL or "" is unset, and unset does not stop the run.
 CLOUD_STORAGE_DELIVERABLE <- NULL
 
-# The names that scripts set; a folder for a hand upload is not in the list.
+# The names that scripts may set; a folder for a hand upload is not in the list.
 # A name not in the list stops the run, so a misspelling makes no second folder.
 KNOWN_DELIVERABLES <- c("distance_analysis", "flagged_precincts")
 
