@@ -9,6 +9,7 @@ bad_types:
 beta: -1
 capacity: 1.8
 driving: false
+metric: haversine # haversine | driving_distance | driving_time
 fixed_capacity_site_number: null
 location: Richmond_city_VA
 max_min_mult: 5

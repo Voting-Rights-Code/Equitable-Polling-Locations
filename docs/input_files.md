@@ -118,8 +118,9 @@ See `datasets/configs/template_configs/config_template_example.yaml_template` fo
 1. Copy `datasets/configs/template_configs/config_template_example.yaml_template` into the folder just created.
 1. Change values as needed to create the desired configurations.
 1. Two template-only fields control how the `.yaml` files will be generated:
-    - `field_to_vary`: str — the name of the config field that varies across this set.
+    - `field_to_vary`: str — the name of the config field (singular) that varies across this set.
     - `new_range`: list — the list of desired values for that field. Can be a list of lists for array fields.
+    - Note: in the current setup, one cannot vary `metric` across all three possibilities. Including `haversine` would require varying `driving` as well.
 1. Run the generator:
 
 ```bash
@@ -187,7 +188,8 @@ The following fields are defined in the `PollingModelConfig` class (see `python/
 | max_min_mult | float | Yes | — | Multiplicative factor for the max-min distance constraint. Should be `>= 1`. Smaller values reduce compute time. |
 | capacity | float | Yes | — | Multiplicative factor for the capacity constraint. Should be `>= 1`. If not paired with `fixed_capacity_site_number`, capacity varies with the number of precincts. |
 | fixed_capacity_site_number | int | No | `null` | If set, holds per-location capacity constant at this number of people, rather than varying with the number of open precincts. |
-| driving | bool | No | `false` | If `true`, use driving distances (requires driving distance data to be available). If `false`, use haversine (straight-line) distances. |
+| driving | bool | No | `false` | If `true`, use driving distances (requires driving distance data to be available). If `false`, use haversine (straight-line) distances. See `metric`. |
+| metric | str | Yes | — | Choice between `haversine`, `driving_distance` and `driving_time`. A consistency check enforces that `driving` is false if and only if the metric is haversine. |
 | log_distance | bool | No | `false` | If `true`, the optimization uses the natural log of distances instead of raw distances. |
 
 

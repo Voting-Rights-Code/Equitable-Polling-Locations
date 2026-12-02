@@ -83,14 +83,7 @@ class PollingModelConfig:
 
     fixed_capacity_site_number: int
     '''If default number of open precincts if one wants to hold the number
-    #of people that can go to a location constant (as opposed to a function of the number of locations) '''
-
-    fixed_capacity_site_number: int
-    '''If default number of open precincts if one wants to hold the number
     of people that can go to a location constant (as opposed to a function of the number of locations) '''
-
-    driving: bool
-    ''' Driving distances used if True and distance file exists in correct location '''
 
     penalized_sites: List[str] = field(default_factory=list)
     '''A list of locations for which the preference is to only place a polling location there
