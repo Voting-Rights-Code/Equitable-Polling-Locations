@@ -98,8 +98,8 @@ class PollingModelConfig:
     metric: str = None
     ''' Which travel metric to optimize on: 'haversine' (straight-line meters),
     'driving_distance' (road meters) or 'driving_time' (road seconds). Required on
-    every config and validated for consistency with `driving` in load_config;
-    validation is added in a later task. There is no implicit default. '''
+    every config and validated for consistency with `driving` in load_config.
+    There is no implicit default. '''
 
     commit_hash: str = None
     '''NOT CURRENTLY IN USE. Git commit under which this code was run'''
