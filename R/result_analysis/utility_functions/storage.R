@@ -6,73 +6,24 @@ options(googleAuthR.scopes.selected = "https://www.googleapis.com/auth/cloud-pla
 library(googleCloudStorageR)
 
 # ------------------------------------------------------------------------------
-# What this file does
+# Uploads an analysis's output files to Google Cloud Storage, with a manifest
+# (analysis_manifest.yaml) recording what the run produced and what it read.
+# How to use it: docs/result_analysis.md, section "Google CloudStorage".
 #
-# An analysis script tells this file which files it made (outputs) and which
-# files it read (inputs). At the end of the run, one call uploads the outputs to
-# Google Cloud Storage with a manifest: a YAML file that lists the outputs and
-# says where every input came from.
+# The constants below say where a run lands in the bucket:
 #
-# Where a run lands in the bucket
-#
-#   <STORAGE_BUCKET>/
-#   └── <STORAGE_BASE_DIR>/                    one per kind of analysis
-#       └── <CLOUD_STORAGE_ANALYSIS_NAME>/     one per analysis
-#           └── <CLOUD_STORAGE_DELIVERABLE>/   optional: one per thing delivered
-#               └── <datestamp>/               one per run
+#   <STORAGE_BUCKET>/                         set in the config
+#   └── <STORAGE_BASE_DIR>/                   set in the script
+#       └── <CLOUD_STORAGE_ANALYSIS_NAME>/    set in the config
+#           └── <CLOUD_STORAGE_DELIVERABLE>/  one-off analyses only
+#               └── <datestamp>/              one per run, set by this file
 #                   ├── analysis_manifest.yaml
-#                   ├── <outputs>
-#                   └── sources/               only when an input is uploaded
+#                   ├── <output files>
+#                   └── sources/              one-off analyses only
 #
-# Two examples:
-#
-#   equitable-polling-analysis/
-#   ├── equitable-polling-locations-analyses/        Basic_analysis.r
-#   │   └── <analysis name from the config>/
-#   │       └── 20261120-143000/
-#   └── precinct-distance-analyses/                  extract_precincts.r
-#       └── Monongalia_County_WV_precinct_analysis/
-#           └── distance_analysis/
-#               ├── 20261120-143000/
-#               └── 20261127-091200/                 a re-run adds a folder
-#
-# What is in the folder of a run, and why
-#
-#   analysis_manifest.yaml  The record of the run. It lists every output, and
-#                           every input with its kind (below). With it, a reader
-#                           can tell what the folder holds and how to make it
-#                           again.
-#   <outputs>               The files the run made: maps, plots, CSVs. They keep
-#                           their path below the local output folder.
-#   sources/                A copy of each input of the kind upload: one that is
-#                           not in git and is not census data. Without the copy,
-#                           a reader could not get that input.
-#
-# The three kinds of input
-#
-#   git     The file is in git and has no uncommitted change. The manifest
-#           records its path, and one `commit` for the run. Not uploaded: the
-#           path and the commit are enough to get it. An uncommitted change
-#           stops the run (see ALLOW_UNCOMMITTED_SOURCES).
-#   upload  The file is not in git. Uploaded under sources/.
-#   census  Census data. The manifest records the location and the census year.
-#           Not uploaded: the location and the year are enough to get it.
-#
-# Who sets what
-#
-#   STORAGE_BUCKET               the config
-#   CLOUD_STORAGE_ANALYSIS_NAME  the config, or the script when it has no config
-#   STORAGE_BASE_DIR             the script: it is the same for every config
-#   CLOUD_STORAGE_DELIVERABLE    the script, with set_cloud_storage_deliverable()
-#   <datestamp>                  this file, from the time the manifest is made (UTC)
-#
-# What a script calls
-#
-#   add_graph_to_graph_file_manifest()          for each output. The plot and map
-#                                               functions call it for the script.
-#   add_source_to_graph_file_manifest()         for each input, before the read
-#   add_census_source_to_graph_file_manifest()  for each census input
-#   upload_graph_files_to_cloud_storage()       one time, at the end of the run
+# Example, Basic_analysis.r with the Berkeley config:
+#   equitable-polling-analysis/equitable-polling-locations-analyses/
+#     Berkeley_County_SC_original_configs HISTORICAL/20261120-143000/
 # ------------------------------------------------------------------------------
 
 .result_analysis_dir = paste0(here(), "/result_analysis_outputs")
@@ -81,32 +32,32 @@ library(googleCloudStorageR)
 valid_directories <- c(.result_analysis_dir, .precinct_analysis_dir)
 .graph_file_manifest = NULL
 
+# Required, no default, set in config
+# e.g. "equitable-polling-analysis"
 STORAGE_BUCKET = NULL
 
 # See "predefinedAcl" under https://code.markedmondson.me/googleCloudStorageR/reference/gcs_upload.html
 STORAGE_PREDEFINED_ACL = "bucketLevel" # "private"
 
-# <STORAGE_BASE_DIR> in the diagram. A folder in the bucket, not a local path:
-# it must not start with a "/". Unset stops the run.
+# Required, no default, set in script, no leading "/"
+# e.g. "equitable-polling-locations-analyses"
 STORAGE_BASE_DIR = NULL
 
-# <CLOUD_STORAGE_ANALYSIS_NAME> in the diagram. Unset stops the run.
+# Required, no default, set in config
+# e.g. "Berkeley_County_SC_original_configs HISTORICAL"
 CLOUD_STORAGE_ANALYSIS_NAME = NULL
 
-# <CLOUD_STORAGE_DELIVERABLE> in the diagram: the thing delivered, not the script
-# that made it. Every script that uploads under precinct-distance-analyses/ sets
-# it. NULL or "" is unset, and unset does not stop the run.
+# Optional, set with set_cloud_storage_deliverable() for one-off analyses
+# e.g. "distance_analysis"
+# NULL leaves this folder out.
 CLOUD_STORAGE_DELIVERABLE <- NULL
 
-# The names that scripts may set; a folder for a hand upload is not in the list.
-# A name not in the list stops the run, so a misspelling makes no second folder.
+# The allowed deliverable names, so a typo stops the run instead of making a
+# stray folder. A new one-off analysis adds its name here.
 KNOWN_DELIVERABLES <- c("distance_analysis", "flagged_precincts")
 
-# An input in git with an uncommitted change stops the run: the manifest says
-# "this input at this commit", and the copy on disk is not that copy. A developer
-# can set this to TRUE before the first registration to continue; the input is
-# then recorded with `uncommitted: true` and is not uploaded. For development
-# runs only: do not commit a script or a config that sets it.
+# Testing only. TRUE lets a run continue when an input in git has uncommitted
+# changes. Never commit it as TRUE or deliver the results of such a run.
 ALLOW_UNCOMMITTED_SOURCES <- FALSE
 
 # The name to use for manifest files
