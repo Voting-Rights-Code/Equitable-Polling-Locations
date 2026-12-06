@@ -43,9 +43,24 @@ def test_canonical_driving_config_declares_driving_distance():
     assert config.metric == 'driving_distance'
 
 
-def test_metric_required(tmp_path):
-    config_path = _write_config(tmp_path, drop=('metric',))
-    with pytest.raises(ValueError, match='must specify'):
+def test_missing_metric_with_driving_false_loads_as_haversine(tmp_path):
+    '''A config with driving: false and no metric loads with metric haversine.'''
+    config_path = _write_config(tmp_path, overrides={'driving': False}, drop=('metric',))
+    config = PollingModelConfig.load_config(config_path)
+    assert config.metric == 'haversine'
+
+
+def test_driving_must_be_a_boolean(tmp_path):
+    '''A quoted driving value fails instead of loading as haversine.'''
+    config_path = _write_config(tmp_path, overrides={'driving': 'True'}, drop=('metric',))
+    with pytest.raises(ValueError, match='must be true or false'):
+        PollingModelConfig.load_config(config_path)
+
+
+def test_missing_metric_with_driving_true_says_metric_is_not_specified(tmp_path):
+    '''A config with driving: true and no metric fails, and the error says metric is not specified.'''
+    config_path = _write_config(tmp_path, overrides={'driving': True}, drop=('metric',))
+    with pytest.raises(ValueError, match='metric is not specified'):
         PollingModelConfig.load_config(config_path)
 
 

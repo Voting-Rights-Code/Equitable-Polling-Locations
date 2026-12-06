@@ -189,7 +189,7 @@ The following fields are defined in the `PollingModelConfig` class (see `python/
 | capacity | float | Yes | — | Multiplicative factor for the capacity constraint. Should be `>= 1`. If not paired with `fixed_capacity_site_number`, capacity varies with the number of precincts. |
 | fixed_capacity_site_number | int | No | `null` | If set, holds per-location capacity constant at this number of people, rather than varying with the number of open precincts. |
 | driving | bool | No | `false` | If `true`, use driving distances (requires driving distance data to be available). If `false`, use haversine (straight-line) distances. See `metric`. |
-| metric | str | Yes | — | Choice between `haversine`, `driving_distance` and `driving_time`. A consistency check enforces that `driving` is false if and only if the metric is haversine. |
+| metric | str | No | `haversine` | Choice between `haversine`, `driving_distance` and `driving_time`. A consistency check enforces that `driving` is false if and only if the metric is haversine. |
 | log_distance | bool | No | `false` | If `true`, the optimization uses the natural log of distances instead of raw distances. |
 
 

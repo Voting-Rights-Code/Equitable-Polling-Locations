@@ -95,11 +95,10 @@ class PollingModelConfig:
     log_distance: bool = False
     ''' Log of the distance (driving or haversine) computed and used in optimization if True '''
 
-    metric: str = None
+    metric: str = 'haversine'
     ''' Which travel metric to optimize on: 'haversine' (straight-line meters),
-    'driving_distance' (road meters) or 'driving_time' (road seconds). Required on
-    every config and validated for consistency with `driving` in load_config.
-    There is no implicit default. '''
+    'driving_distance' (road meters) or 'driving_time' (road seconds). Defaults
+    to haversine and validated for consistency with `driving` in load_config.'''
 
     commit_hash: str = None
     '''NOT CURRENTLY IN USE. Git commit under which this code was run'''
@@ -167,25 +166,37 @@ class PollingModelConfig:
                     # pylint: disable-next=line-too-long
                     raise ValueError(f'Config file {config_yaml_path} must specify at least one value for array field {key}.')
 
-            # metric is required on every config and must agree with driving:
+            # metric defaults to haversine and must agree with driving:
             # haversine implies driving off; driving_distance/driving_time imply
-            # driving on. No implicit default — no run silently optimizes on an
-            # unchosen metric.
-            metric_value = config.get(CONFIG_METRIC)
+            # driving on.
+            metric_value = config.get(CONFIG_METRIC, METRIC_HAVERSINE)
             valid_metrics = (METRIC_HAVERSINE, METRIC_DRIVING_DISTANCE, METRIC_DRIVING_TIME)
             if metric_value not in valid_metrics:
                 raise ValueError(
                     f'Config file {config_yaml_path} must specify {CONFIG_METRIC} as one of '
                     f'{valid_metrics}.'
                 )
-            driving_enabled = config.get(CONFIG_DRIVING, False) is True
+            # A quoted 'True' would pass the check below as driving off, but later
+            # code tests driving by truthiness and would use driving distances.
+            driving_enabled = config.get(CONFIG_DRIVING, False)
+            if not isinstance(driving_enabled, bool):
+                raise ValueError(
+                    f'Config file {config_yaml_path} has {CONFIG_DRIVING}={driving_enabled!r}; '
+                    f'it must be true or false, without quotes.'
+                )
             metric_needs_driving = metric_value in (METRIC_DRIVING_DISTANCE, METRIC_DRIVING_TIME)
             if metric_needs_driving != driving_enabled:
+                if CONFIG_METRIC in config:
+                    reason = f'driving={driving_enabled} but {CONFIG_METRIC}={metric_value!r}'
+                else:
+                    reason = (
+                        f'driving={driving_enabled} but {CONFIG_METRIC} is not specified, '
+                        f'so it defaults to {METRIC_HAVERSINE!r}'
+                    )
                 raise ValueError(
-                    f'Config file {config_yaml_path} has inconsistent driving/{CONFIG_METRIC}: '
-                    f'driving={driving_enabled} but {CONFIG_METRIC}={metric_value!r}. Use '
-                    f'{METRIC_HAVERSINE!r} with driving: False, or {METRIC_DRIVING_DISTANCE!r}/'
-                    f'{METRIC_DRIVING_TIME!r} with driving: True.'
+                    f'Config file {config_yaml_path} has inconsistent driving/{CONFIG_METRIC}: {reason}. '
+                    f'Use {METRIC_HAVERSINE!r} with driving: False, or '
+                    f'{METRIC_DRIVING_DISTANCE!r}/{METRIC_DRIVING_TIME!r} with driving: True.'
                 )
 
             result = PollingModelConfig(**config)
