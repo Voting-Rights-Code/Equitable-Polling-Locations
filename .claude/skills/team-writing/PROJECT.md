@@ -16,12 +16,17 @@ GitHub issues and pull requests. Every ticket has a card on the project board. E
 
 ## 4. Rules that this project adds
 
-1. Style basis: ASD-STE100 (Simplified Technical English). The owner chose it on 2026-09-12 over a shorter, compressed draft. Do not compress.
+1. Style basis: ASD-STE100 (Simplified Technical English). The owner chose it on 2026-09-12 over a shorter, compressed draft. Do not compress sentences into shorthand. Do cut detail that the reader does not need.
 2. PR purpose: give the bucket path, or another example that a person can picture.
 3. PR test plan: name each script that was not run, for example "`Basic_analysis.r` itself was not run".
 4. Review replies: reply on the reviewer's thread. The reviewer resolves their own threads.
 5. Sentences: mostly under 20 words. Active voice, present tense, no contractions. No idioms and no emphasis phrases; when a sentence needs an idiom, remove the idiom and do not look for a synonym. Keep technical names exactly as they are in the code.
 6. Chat messages for the team and notes for the weekly meeting follow the same rules.
+7. Structure, before sentences:
+   1. Give the main case first, then the exceptions.
+   2. Use a diagram where it can replace a paragraph of definitions.
+   3. Join the sections: say why the next part follows.
+   4. Give an example that matches the real code, in each document and not only in the purpose of a PR.
 
 ## 5. Lessons
 
