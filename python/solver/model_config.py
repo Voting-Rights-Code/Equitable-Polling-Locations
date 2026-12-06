@@ -176,14 +176,14 @@ class PollingModelConfig:
                     f'Config file {config_yaml_path} must specify {CONFIG_METRIC} as one of '
                     f'{valid_metrics}.'
                 )
-            # A quoted 'True' would pass the check below as driving off, but later
-            # code tests driving by truthiness and would use driving distances.
+            # check that the driving is a boolean
             driving_enabled = config.get(CONFIG_DRIVING, False)
             if not isinstance(driving_enabled, bool):
                 raise ValueError(
                     f'Config file {config_yaml_path} has {CONFIG_DRIVING}={driving_enabled!r}; '
-                    f'it must be true or false, without quotes.'
+                    f'it must be true or false.'
                 )
+            # check that the driving is consistent with the metric
             metric_needs_driving = metric_value in (METRIC_DRIVING_DISTANCE, METRIC_DRIVING_TIME)
             if metric_needs_driving != driving_enabled:
                 if CONFIG_METRIC in config:
