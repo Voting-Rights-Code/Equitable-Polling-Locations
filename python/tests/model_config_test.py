@@ -69,12 +69,12 @@ def test_missing_metric_with_driving_true_says_metric_is_not_specified(tmp_path)
     with pytest.raises(ValueError, match='metric is not specified'):
         PollingModelConfig.load_config(config_path)
 
-
-def test_metric_rejects_invalid_value(tmp_path):
-    config_path = _write_config(tmp_path, overrides={'driving': True, 'metric': 'minutes'})
+@pytest.mark.parametrize('metric_value', ['minutes', None])
+def test_metric_rejects_invalid_value(tmp_path, metric_value):
+    '''A metric value outside the allowed list, including an empty one, fails.'''
+    config_path = _write_config(tmp_path, overrides={'driving': False, 'metric': metric_value})
     with pytest.raises(ValueError, match='must specify'):
         PollingModelConfig.load_config(config_path)
-
 
 def test_metric_haversine_requires_driving_false(tmp_path):
     config_path = _write_config(tmp_path, overrides={'driving': True, 'metric': 'haversine'})

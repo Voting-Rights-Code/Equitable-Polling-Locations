@@ -95,7 +95,7 @@ class PollingModelConfig:
     log_distance: bool = False
     ''' Log of the distance (driving or haversine) computed and used in optimization if True '''
 
-    metric: str = 'haversine'
+    metric: str = METRIC_HAVERSINE
     ''' Which travel metric to optimize on: 'haversine' (straight-line meters),
     'driving_distance' (road meters) or 'driving_time' (road seconds). Defaults
     to haversine and validated for consistency with `driving` in load_config.'''
