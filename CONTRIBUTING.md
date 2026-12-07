@@ -418,7 +418,7 @@ The R packages persist in a docker volume independently of the image, so they do
 
 **What's in the container:**
 
-- Python 3.11 + the pinned conda env `equitable-polls` (pytest, pylint, geopandas, etc.) — baked into the image
+- Python 3.12 + the pinned conda env `equitable-polls` (pytest, pylint, geopandas, etc.) — baked into the image
 - **R 4.3** + the project's R packages (`data.table`, `sf`, `ggplot2`, `bigrquery`, `lintr`, `styler`, `languageserver`, etc. — the pinned list is `renv.lock`) — R binary baked into image; packages installed on first container start and persisted in a docker volume
 - `claude` CLI (for [Claude Code](#claude-code)), installed with the native installer so that it updates itself, and Node.js 22 for Claude Code plugins
 - Git + Git LFS + `gh` CLI (GitHub CLI — used as git's credential helper for HTTPS operations; see [Git from inside the container](#git-from-inside-the-container-optional))
