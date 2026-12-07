@@ -1,4 +1,11 @@
-FROM condaforge/miniforge3:latest
+# The base image is pinned by digest, so that a rebuild does not take a newer
+# base by accident. (A change in the base broke this build once: see the
+# mambauser note below.) This digest is the base that the image was built on
+# before the pin: condaforge/miniforge3, created 2026-04-21, Ubuntu 24.04,
+# conda 26.1.1, for linux/arm64 and linux/amd64. Docker ignores a tag when a
+# digest is present, so no tag is given. To move to a newer base, change the
+# digest and this comment in a separate, deliberate rebuild.
+FROM condaforge/miniforge3@sha256:e005c6b132774b4093b96af586fe46a2464efec691ebbeefd1b710d291f8a67e
 
 # This image is the single source of truth for both the dev container and
 # the run.py host-invoked workflow. Everything the project needs at runtime
