@@ -4,6 +4,7 @@
     "service": "app",
     "workspaceFolder": "/workspaces/Equitable-Polling-Locations",
     "remoteUser": "vscode",
+    "updateRemoteUserUID": false,
     "containerEnv": {
         "CONDA_PLUGINS_AUTO_ACCEPT_TOS": "true",
         "PATH": "/opt/conda/envs/equitable-polls/bin:/opt/conda/bin:/usr/local/bin:/usr/bin:/bin",
