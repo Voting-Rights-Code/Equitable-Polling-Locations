@@ -16,7 +16,7 @@
         "PYTHONPATH": "/workspaces/Equitable-Polling-Locations",
         "PYTHONUNBUFFERED": "1"
     },
-    "postCreateCommand": "bash .devcontainer/post-create.sh",
+    "postCreateCommand": ["bash", ".devcontainer/post-create.sh"],
     "customizations": {
         "vscode": {
             "extensions": [
