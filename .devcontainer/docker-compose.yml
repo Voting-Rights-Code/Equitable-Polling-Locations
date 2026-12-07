@@ -71,8 +71,8 @@ services:
             - TMPDIR=/tmp
             # Default OpenRouteService matrix endpoint for generate_driving_distances_cli.
             # Points at the sibling `ors` service from docker-compose.ors.yml; the
-            # shared COMPOSE_PROJECT_NAME=equitable-polling-locations (set in
-            # .devcontainer/.env) puts both services on the same Docker network.
+            # same `name:` in the two compose files puts both services on the
+            # same Docker network.
             # ORS v8 listens on 8082 internally. Override per-invocation with
             # `--server <url>`.
             - ORS_URL=http://ors:8082/ors/v2/matrix/driving-car
