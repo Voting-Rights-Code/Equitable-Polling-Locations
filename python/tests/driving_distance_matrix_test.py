@@ -15,6 +15,7 @@ from python.utils.driving_distance_matrix import (
     _emit,
     _reject_negative_distances,
     build_distance_matrix,
+    concat_nonempty,
     get_origins_with_blank_distances,
     matrix_response_to_long_df,
     identify_unmatched_pairs,
@@ -28,6 +29,28 @@ SAMPLE_LOCATIONS = {
     's1': [-84.0000, 33.9510],
     'd':  [-84.1000, 34.0000],
 }
+
+
+class TestConcatNonempty:
+    '''Concatenate frames while leaving out the empty ones.'''
+
+    def test_empty_frame_does_not_change_the_result(self):
+        '''An empty frame in the list changes neither the rows nor the dtypes.'''
+        empty = pd.DataFrame(columns=['id_orig', 'id_dest', 'distance_m'])
+        rows = pd.DataFrame({'id_orig': ['s0'], 'id_dest': ['d'], 'distance_m': [12.5]})
+
+        result = concat_nonempty([empty, rows])
+
+        pd.testing.assert_frame_equal(result, rows)
+
+    def test_all_empty_returns_an_empty_frame_with_the_columns(self):
+        '''A list of empty frames gives an empty frame that keeps the column names.'''
+        empty = pd.DataFrame(columns=['id_orig', 'id_dest', 'distance_m'])
+
+        result = concat_nonempty([empty, empty])
+
+        assert result.empty
+        assert list(result.columns) == ['id_orig', 'id_dest', 'distance_m']
 
 
 class TestGetOriginsWithBlankDistances:

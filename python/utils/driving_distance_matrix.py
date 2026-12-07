@@ -125,6 +125,26 @@ def _reject_negative_distances(df: pd.DataFrame) -> None:
         )
 
 
+def concat_nonempty(frames: list[pd.DataFrame]) -> pd.DataFrame:
+    '''Concatenate DataFrames, leaving out the empty ones.
+
+    pandas deprecated the concatenation of an empty frame with other frames:
+    a later version will let the empty frame change the dtypes of the result.
+    Leaving the empty frames out keeps the result the same in every version.
+
+    Args:
+        frames: One or more DataFrames with the same columns.
+
+    Returns:
+        The non-empty frames concatenated with a new index. If every frame is
+        empty, a copy of the first frame, so that the column names are kept.
+    '''
+    nonempty = [frame for frame in frames if not frame.empty]
+    if not nonempty:
+        return frames[0].copy()
+    return pd.concat(nonempty, ignore_index=True)
+
+
 def _build_locations_payload(locations, source_ids, dest_ids):
     '''Return ``(loc_coords, source_indices, dest_indices)`` for the ORS body.
 
@@ -306,7 +326,7 @@ def build_distance_matrix(*,
             failed_sources, dest_ids, locations, matrix_url,
             log_fh=log_fh, verbosity=verbosity,
         )
-        df = pd.concat([df, retry_df], ignore_index=True)
+        df = concat_nonempty([df, retry_df])
 
     # Fail loud on negative distances
     _reject_negative_distances(df)
