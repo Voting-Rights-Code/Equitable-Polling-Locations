@@ -56,6 +56,12 @@ services:
             - PYTHONPATH=/workspaces/Equitable-Polling-Locations
             - PYTHONUNBUFFERED=1
             - PATH=/opt/conda/envs/equitable-polls/bin:/opt/conda/bin:/usr/local/bin:/usr/bin:/bin
+            # Keep Claude Code's state file (.claude.json) inside the
+            # claude-state volume. Without this, Claude Code writes
+            # ~/.claude.json outside the volume, and the file is lost when the
+            # container is replaced. Set here and not in devcontainer.json, so
+            # that every launcher gets it, `docker compose run` included.
+            - CLAUDE_CONFIG_DIR=/home/vscode/.claude
             # Pin TMPDIR at compose level so every IDE-attached shell inherits
             # it. Claude Code's sandbox (see .claude/settings.json) only allows
             # writes to /tmp and the repo; matching TMPDIR to /tmp keeps
