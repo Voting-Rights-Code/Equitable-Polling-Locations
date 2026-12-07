@@ -55,7 +55,8 @@ services:
             - GRPC_DNS_RESOLVER=native
             - PYTHONPATH=/workspaces/Equitable-Polling-Locations
             - PYTHONUNBUFFERED=1
-            - PATH=/opt/conda/envs/equitable-polls/bin:/opt/conda/bin:/usr/local/bin:/usr/bin:/bin
+            # /home/vscode/.local/bin is where the native installer puts claude.
+            - PATH=/opt/conda/envs/equitable-polls/bin:/opt/conda/bin:/home/vscode/.local/bin:/usr/local/bin:/usr/bin:/bin
             # Keep Claude Code's state file (.claude.json) inside the
             # claude-state volume. Without this, Claude Code writes
             # ~/.claude.json outside the volume, and the file is lost when the

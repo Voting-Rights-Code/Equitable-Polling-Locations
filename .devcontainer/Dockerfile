@@ -70,9 +70,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         r-base-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Node.js 20 from NodeSource (for Claude Code). curl must already be
-# installed (previous layer).
-RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+# Install Node.js 22 from NodeSource. Claude Code itself no longer needs Node
+# (see the native installer at the end of this file), but Claude Code plugins
+# run on it. curl must already be installed (previous layer).
+RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
 
@@ -99,10 +100,6 @@ RUN mamba env create -n equitable-polls -f /tmp/environment.yml && \
 # container doesn't need sudo. The env is still backed by the image; for a
 # persistent update, rebuild the image.
 RUN chown -R $USERNAME:$USERNAME /opt/conda
-
-# Install Claude Code globally (available in the dev container terminal for
-# AI-assisted development; idle for run.py invocations).
-RUN npm install -g @anthropic-ai/claude-code
 
 # Install GitHub CLI (gh). Container does not bind-mount host SSH keys;
 # instead, contributors authenticate once with `gh auth login` (device flow),
@@ -153,6 +150,17 @@ RUN mkdir -p /home/$USERNAME/.config \
              /home/$USERNAME/.config/gcloud \
              /home/$USERNAME/.claude && \
     chown -R $USERNAME:$USERNAME /home/$USERNAME/.config /home/$USERNAME/.claude
+
+# Claude Code by the native installer, as vscode, so that it can update
+# itself. (An npm install as root cannot: root owns the files.) The installer
+# leaves a state file in the home folder; remove it, so the image carries no
+# Claude state. The link puts claude on the fixed PATH that the compose file
+# sets.
+USER $USERNAME
+RUN curl -fsSL https://claude.ai/install.sh | bash \
+    && rm -f /home/$USERNAME/.claude.json
+USER root
+RUN ln -sf /home/$USERNAME/.local/bin/claude /usr/local/bin/claude
 
 USER $USERNAME
 WORKDIR /workspaces

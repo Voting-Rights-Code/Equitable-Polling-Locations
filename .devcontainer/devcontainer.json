@@ -7,7 +7,7 @@
     "updateRemoteUserUID": false,
     "containerEnv": {
         "CONDA_PLUGINS_AUTO_ACCEPT_TOS": "true",
-        "PATH": "/opt/conda/envs/equitable-polls/bin:/opt/conda/bin:/usr/local/bin:/usr/bin:/bin",
+        "PATH": "/opt/conda/envs/equitable-polls/bin:/opt/conda/bin:/home/vscode/.local/bin:/usr/local/bin:/usr/bin:/bin",
         "PROJ_LIB": "/opt/conda/envs/equitable-polls/share/proj",
         "SHAPE_RESTORE_SHX": "YES"
     },
