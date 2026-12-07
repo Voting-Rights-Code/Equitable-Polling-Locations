@@ -87,7 +87,8 @@ fi
         && claude plugin install \
             superpowers@claude-plugins-official \
             commit-commands@claude-plugins-official \
-            pyright-lsp@claude-plugins-official
+            pyright-lsp@claude-plugins-official \
+            context7@claude-plugins-official
 ) || echo "WARNING: claude plugin pre-install incomplete. The plugins are still declared in .claude/settings.json, so Claude will prompt you on first use — there is no manual step required unless you want to investigate why the pre-install failed (check /tmp/post-create.log)."
 
 # ---------------------------------------------------------------------------

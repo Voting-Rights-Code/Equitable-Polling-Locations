@@ -23,7 +23,8 @@
       "Bash(git rebase *)",
       "Bash(git stash *)",
       "Bash(git remote *)",
-      "Bash(git switch *)"
+      "Bash(git switch *)",
+      "mcp__plugin_context7_context7__*"
     ],
     "deny": [
       "Bash(curl *)",
@@ -44,7 +45,8 @@
   "enabledPlugins": {
     "superpowers@claude-plugins-official": true,
     "commit-commands@claude-plugins-official": true,
-    "pyright-lsp@claude-plugins-official": true
+    "pyright-lsp@claude-plugins-official": true,
+    "context7@claude-plugins-official": true
   },
   "sandbox": {
     "enabled": true,
