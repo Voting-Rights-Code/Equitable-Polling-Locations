@@ -653,7 +653,7 @@ pylint python/
 Pylint reads rules from `.pylintrc` at the project root (Google Python style).
 
 - **Warnings are errors** — fix all Pylint warnings. Do not add `# pylint: disable` without a comment explaining why the suppression is necessary.
-- Run pytest with `-W error` to catch Python warnings as test failures.
+- pytest treats Python warnings as test failures (see `pytest.ini`). Do not pass `-W error`; it cancels the exceptions in that file.
 
 ### R
 
