@@ -3,15 +3,16 @@
 What's left before `delivery/Monongalia_County` goes to `dev`. Git and the PRs hold
 the history; this file holds only what is still to do and what is still live.
 
-Checked against `origin` on **2026-11-28**. Re-check before acting if time has passed.
+Checked against `origin` on **2026-12-12**. Re-check before acting if time has passed.
 
 **Working plan, not documentation.** The cleanup PR (step 6) deletes it.
 
 ## Where things stand
 
-- The epic holds the precinct pipeline and the storage chain (#332, #341, #343, #378).
-- It is 3 commits behind `dev`, all docs (#375).
-- One PR is open against it: #381, the deliverable folder (draft).
+- The epic holds the precinct pipeline and the storage chain (#332, #341, #343, #378,
+  #381).
+- It is 5 commits behind `dev`: docs (#375) and pytest warnings as errors (#390).
+- No PRs are open against it.
 - It cannot produce driving-time results: see "Where the Monongalia model inputs came
   from".
 
@@ -21,11 +22,10 @@ Two tracks run side by side, then meet at step 1.
 
 **Track D: the driving-time epic** (`feature/driving-time-metric`)
 
-- **D1.** Merge `feature/add_config` into `feature/driving-time-metric`. One commit:
-  the Monongalia driving-time config template (its only copy) and the `metric:` line
-  in the example template.
+- **D1. Done 2026-12-06 (#384).** The Monongalia driving-time config template, and
+  `metric:` in every tracked template.
 - **D2.** Finish the driving-time epic, including #307's solver, DB and shared R
-  changes.
+  changes. #229 is done (#384, #393). Left: #392, #231, #234, #307.
 - **D3.** Rerun Monongalia on the DB path, after #307. Import the configs (generated
   from the D1 template), potential locations and driving distances, then run
   `model_run_db_cli`. The July 13 results use the old `distance_m` name, so they go
@@ -34,14 +34,15 @@ Two tracks run side by side, then meet at step 1.
 
 **Track M: Monongalia work that does not need driving-time** (on this epic)
 
-- **M1.** #381, the deliverable folder (#380 parts 1 and 2).
+- **M1. Done 2026-12-12 (#381).** The deliverable folder (#380 parts 1 and 2).
 - **M2.** #340 Follow-up 3: the flagged-precinct layers upload from
   `flag_state_provided_precincts.r`; the 2A/2B PNG is uploaded by hand and its
   object path posted on #340.
 - **M3.** #340 Follow-up 2, first half: the route geojson joins the main run's upload.
 
 **Any time:** #377, the precinct workflow docs. Its inputs table changes when #379
-lands.
+lands. The workflow steps taken out of `docs/result_analysis.md` in #381 are in a
+comment on #377 (2026-12-12).
 
 **Then, in order**
 
@@ -85,7 +86,6 @@ lands.
 
 | Ticket | What | Step |
 |---|---|---|
-| #380 | Part 1: the deliverable folder. Part 2: inputs tracked in git are recorded in the manifest by path and commit, not uploaded. Both in PR #381. | M1 |
 | #340, Follow-up 3 | Flagged-precinct layers upload; 2A/2B PNG uploaded by hand, path posted on #340. | M2 |
 | #340, Follow-up 2 | Route geojson joins the upload (M3); outputs leave git (step 6). | M3, 6 |
 | #307 | `results.csv`'s `distance_m` holds seconds for driving-time runs; #307 renames it. Core in the driving-time epic; the precinct consumer here. | D2, 2 |
@@ -103,8 +103,9 @@ Susama's machine only.
 
 - **Configs:** `Monongalia_County_WV_metric_driving_distance.yaml` and
   `..._metric_driving_time.yaml`, generated 2026-07-05 from
-  `config_template_Monongalia_log_drive.yaml_template`. That template is committed only
-  on `feature/add_config` (`c073c9f3`). The generated `.yaml` files are not in git.
+  `config_template_Monongalia_log_drive.yaml_template`. That template is on
+  `feature/driving-time-metric` (#384), not on this epic. The generated `.yaml` files
+  are not in git.
 - **Driving distances and solver runs:** 2026-07-13, with `feature/driving-time-metric`
   checked out at `19c4258e`. Distances 10:40–10:50 UTC, solver runs 11:57–11:59 UTC.
 - **Into git:** the results and driving distances were committed to this epic on
@@ -132,7 +133,7 @@ open although their work is on the epic. Ticket (PR that landed it):
 
 #266 (#278), #267 (#280), #268 (#300), #269 (#292), #270 (#293), #271 (#306),
 #272 (#275), #276 (#329), #277 (#300), #282 (#284), #297 (#301), #298 (#301),
-#376 (#378).
+#376 (#378), #380 (#381).
 
 **Confirm before closing:** #283 (`Monongalia_73` shows zero population). #285 flags
 the case, but the winner-take-all block assignment that causes it is unchanged. Close
