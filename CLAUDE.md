@@ -4,7 +4,7 @@ Python optimization tool that selects equitable polling locations using the Kolm
 
 ## Setup
 
-- Requires Docker with ≥8GB RAM and `git-lfs`
+- Requires Docker and `git-lfs`. Docker memory: 8 GB runs the solver on small and mid-size counties, the R analysis, and driving distances for small states; 16 GB for larger states; 32 GB or more, with `ORS_XMX=16g`, for large counties and large or many-border states such as Texas. See "Memory configuration" in `CONTRIBUTING.md`.
 - Copy `settings_example.yaml` → `settings.yaml` and configure environments
 - GCP credentials required for DB-backed runs (mounted automatically via `run.py`)
 
@@ -18,10 +18,14 @@ This project is designed to be developed inside the `.devcontainer/`. Full first
 
 - **No compound shell commands** — never wrap commands in `cd && ...`, subshells `()`, redirects `2>&1`, or pipes `| grep`. Run simple commands directly (`python run.py test`); use Read/Grep tools to filter output.
 - **No inline scripts** — never use Python/sed/awk heredoc scripts via Bash to edit code. Use the Edit tool. Let pylint find all sites, then fix each individually.
-- **Warnings are errors** — fix all Pylint warnings before committing. Do not add `# pylint: disable` without a comment explaining why. Run pytest with `-W error`.
+- **Warnings are errors** — fix all Pylint warnings before committing. Do not add `# pylint: disable` without a comment explaining why. pytest treats warnings as errors (see `pytest.ini`); do not pass `-W error`.
 - **Readability over brevity** — spell out variable names (`polling_location` not `pl`, `equity_score` not `eq_s`). Short names only for loop counters and lambdas.
 - **Conventional Commits** — format: `type(scope): description`. Types: `feat`, `fix`, `refactor`, `test`, `chore`, `docs`. Scope: module name (`solver`, `database`, `scripts`).
 - **Before merging** — run `python run.py test` and `pylint python/`. All tests and lints must pass.
+- **Plain language** — write everything that a person will read to ISO 24495-1: main point first, short sentences, familiar words, one word per meaning.
+- **Summary first** — open every reply, doc, ticket, and PR with what it means for the reader, in words that a newcomer can follow. When I say I am not following, restate it in simpler words; do not add detail.
+- **Name things, not numbers** — never a bare ID. Say what it is, then give the id: `the deliverable-folder ticket (#380)`. The same for commits, steps, and options.
+- **Text that leaves the session** — before you draft a ticket, PR description, review reply, close comment, or anything I will paste, invoke the `team-writing` skill. Never say that a thing is done before it is done.
 
 ## Commands
 
@@ -34,12 +38,12 @@ This project is designed to be developed inside the `.devcontainer/`. Full first
 **Run the model (local files):**
 ```bash
 # Host (via Docker)
-python run.py model_run_cli -c NUM -l ./datasets/configs/<config_set>/<config_name>.yaml
-python run.py model_run_db_cli -e ENV -c NUM -l config_set/config_name
+python run.py model_run_cli -c NUM ./datasets/configs/<config_set>/<config_name>.yaml
+python run.py model_run_db_cli -e ENV -c NUM config_set/config_name
 
 # Inside dev container
-python -m python.scripts.model_run_cli -c NUM -l ./datasets/configs/<config_set>/<config_name>.yaml
-python -m python.scripts.model_run_db_cli -e ENV -c NUM -l config_set/config_name
+python -m python.scripts.model_run_cli -c NUM ./datasets/configs/<config_set>/<config_name>.yaml
+python -m python.scripts.model_run_db_cli -e ENV -c NUM config_set/config_name
 ```
 Add `-vv` for verbose logging.
 
@@ -76,7 +80,7 @@ python run.py r_test
 # Inside dev container
 Rscript R/tests/r_smoke_test.R
 ```
-R is installed in the project image (see `.devcontainer/Dockerfile`). R package versions are pinned in `renv.lock` (the single source of truth, equivalent to `environment.yml` for Python). To add a new R package, use `install_r_packages.R` interactively, then regenerate `renv.lock` — see the workflow comments at the top of that script.
+R is installed in the project image (see `.devcontainer/Dockerfile`). R package versions are pinned in `renv.lock` (the single source of truth, equivalent to `environment.yml` for Python). To add a new R package, run `Rscript -e 'renv::install("pkg-name")'` then `Rscript -e 'renv::snapshot()'`, and commit `renv.lock`. See "R Package Management" in `CONTRIBUTING.md`.
 
 **Local dev (optional, requires conda):**
 ```bash
