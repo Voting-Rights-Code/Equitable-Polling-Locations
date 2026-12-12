@@ -103,6 +103,16 @@ class TestMatrixResponseToLongDf:
         assert a_x == 10.0
         assert b_y == 40.0
 
+    def test_all_null_response_gives_a_numeric_column(self):
+        '''A response in which no pair has a route still gives a numeric distance_m column.'''
+        df = matrix_response_to_long_df(
+            source_names=['a'],
+            dest_names=['x', 'y'],
+            distances=[[None, None]],
+        )
+        assert pd.api.types.is_float_dtype(df['distance_m'])
+        assert df['distance_m'].isna().all()
+
 
 class TestBuildDistanceMatrix:
     '''Top-level orchestration: batch, retry, reshape.'''
@@ -186,6 +196,23 @@ class TestUnroutableOriginsAreDropped:
         )
         assert set(df['id_orig']) == {'s0'}
         assert df['distance_m'].notna().all()
+
+    @patch('python.utils.driving_distance_matrix._batch_size', return_value=1)
+    @patch('python.utils.driving_distance_matrix.query_matrix')
+    def test_batch_with_no_route_at_all_is_dropped(self, mock_query, mock_batch_size):
+        '''A batch in which every pair is null is dropped, and the routed batch is kept.'''
+        mock_query.side_effect = [[[100.0]], [[None]]] # s0 routes; the batch of s1 is all null
+        df = build_distance_matrix(
+            locations=SAMPLE_LOCATIONS,
+            source_ids=['s0', 's1'],
+            dest_ids=['d'],
+            matrix_url='http://ors:8082/ors/v2/matrix/driving-car',
+            log_fh=io.StringIO(), verbosity=0,
+        )
+        assert mock_batch_size.called
+        assert mock_query.call_count == 2
+        assert set(df['id_orig']) == {'s0'}
+        assert list(df['distance_m']) == [100.0]
 
 
 class TestIdentifyUnmatchedPairs:

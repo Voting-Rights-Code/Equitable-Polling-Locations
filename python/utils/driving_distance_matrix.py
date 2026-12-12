@@ -83,6 +83,7 @@ def matrix_response_to_long_df(source_names, dest_names, distances) -> pd.DataFr
 
     Returns:
         A long-form DataFrame with columns ``id_orig``, ``id_dest``, ``distance_m``.
+        ``distance_m`` is numeric, also when no pair in the response has a route.
     '''
     rows = []
     for source, source_row in zip(source_names, distances):
@@ -92,10 +93,15 @@ def matrix_response_to_long_df(source_names, dest_names, distances) -> pd.DataFr
                 DISTANCE_ID_DEST: dest,
                 DISTANCE_DISTANCE_M: distance_m,
             })
-    return pd.DataFrame(
+    df = pd.DataFrame(
         rows,
         columns=[DISTANCE_ID_ORIG, DISTANCE_ID_DEST, DISTANCE_DISTANCE_M],
     )
+    # A response in which every distance is null gives a column of None with
+    # dtype object. pandas deprecated the concatenation of such a column with
+    # numeric ones, and a comparison such as `< 0` fails on it.
+    df[DISTANCE_DISTANCE_M] = pd.to_numeric(df[DISTANCE_DISTANCE_M])
+    return df
 
 
 def _reject_negative_distances(df: pd.DataFrame) -> None:
