@@ -3,7 +3,7 @@
 What's left before `feature/driving-time-metric` goes to `dev`. Git and the PRs hold
 the history; this file holds only what is still to do and what is still live.
 
-Checked against `origin` on **2026-11-30**. Re-check before acting if time has passed.
+Checked against `origin` on **2026-12-12**. Re-check before acting if time has passed.
 
 **Working plan, not documentation.** Step 7 deletes it.
 
@@ -15,36 +15,28 @@ D2 is steps 2–5, D3 is step 6, and D4 is step 7.
 
 - The epic holds Phases 1–4 of driving time (#228–#231) and three fixes merged by PR
   (#296, #304, #315).
-- `dev` was merged in on 2026-11-30 (`f713e1bd`, step 2). The branch is now level with
-  `dev` (`7ae1dddd`) and 54 commits ahead of it.
-- One branch hangs off it: `feature/add_config`, with PR #384 open. #384 does step 1
-  and the template sweep in step 3.
+- `dev` was last merged in on 2026-11-30 (`f713e1bd`, step 2). Since then `dev` has
+  gained #390 (pytest warnings as errors), so the branch is 2 commits behind `dev` and
+  58 ahead of it.
+- No branches hang off it, and no PRs are open against it.
 - Known test failures, both also on `dev` and tracked there, not here:
   `buffered_extract_test.py` writes into the real `datasets/openrouteservice/` (#386),
-  and `pylint python/` already fails on `dev` (#386). `pytest -W error` can't run until
-  Python 3.12 (#385). The merge added no new failures or warnings.
+  and `pylint python/` already fails on `dev` (#386). #390 made warnings errors in
+  `pytest.ini` and fixed the SQLAlchemy import; this branch gets it at the next `dev`
+  merge.
 
 ## Order of work
 
-1. **Merge `feature/add_config` (PR #384, open).** The Monongalia driving-time config
-   template, and the step 3 sweep. Then delete `feature/add_config` and remove its row
-   from the branch audit.
+1. ~~**Merge `feature/add_config` (PR #384).**~~ Done 2026-12-06. The branch is
+   deleted. Left: remove its row from the branch audit (`chore/branch-audit`), which
+   still says it holds the only copy of the template.
 2. ~~**Merge `dev` in, and do #336 as part of it.**~~ Done 2026-11-30 (`f713e1bd`).
-   #336 is assigned to Chad to confirm and close.
-3. **Finish #229.** Two PRs, in this order.
-   - **The template sweep, in #384.** Adds `metric:` by the #229 rule
-     (`driving: true` → `driving_distance`, else `haversine`) to all 28 tracked
-     `.yaml_template` files and to
-     `datasets/configs/testing/testing_auto_generate_config.yaml`.
-   - **`metric` defaults to `haversine`, in a separate PR after #384.** Option A,
-     agreed on #229 on 2026-12-05; it replaces the 06-15 "required, no implicit
-     default" rule. A config with `driving: true` and no `metric` still fails the
-     consistency check. The same PR makes that error say `metric` is missing and the
-     default was used, and updates the `metric` row in `docs/input_files.md` and the
-     comment and docstring in `python/solver/model_config.py`. Optional: check that
-     `driving` is a boolean, so a quoted `'True'` can't load as `haversine`.
-   - **#392: a test that every tracked template generates configs that load.** After
-     #384; it must pass before and after the default.
+3. **Finish #229 and its follow-ups.**
+   - ~~**The template sweep, in #384.**~~ Done 2026-12-06.
+   - ~~**`metric` defaults to `haversine`, in a separate PR after #384.**~~ Done
+     2026-12-06 (#393), with the check that `driving` is a boolean. #229 is closed.
+   - **#392: a test that every tracked template generates configs that load.** It
+     must pass with the `haversine` default in place.
    - **#231: R handles configs with no `metric`.** In `load_config_data`, fill a
      missing `metric` from `driving`; today old DB rows with a NULL `metric` silently
      give NA distances. Also add `metric` to the single-config branch of
@@ -79,7 +71,7 @@ D2 is steps 2–5, D3 is step 6, and D4 is step 7.
 
 | Ticket | What | Step |
 |---|---|---|
-| #229 | The deferred `.yaml_template` sweep (PR #384), then the `haversine` default (follow-up PR). | 1, 3 |
+| ~~#229~~ | ~~The deferred `.yaml_template` sweep, then the `haversine` default.~~ Done in #384 and #393. | 1, 3 |
 | #392 | A test that every tracked `.yaml_template` generates configs that load. | 3 |
 | #231 | R handles configs with no `metric` (old DB rows give NA distances today). | 3 |
 | ~~#336~~ | ~~Reconcile with #325's rework, and adopt the #305 fix.~~ Done in `f713e1bd`. | 2 |
@@ -92,8 +84,8 @@ D2 is steps 2–5, D3 is step 6, and D4 is step 7.
   Monongalia configs vary `metric` with `driving` fixed, so they do not hit it.
 - #294: the bugs it found are fixed (#315, and the minutes → seconds revert). The
   county-scale OOM finding stays open as a record.
-- #385 (Chad): move to Python 3.12 and fix the SQLAlchemy import so `pytest -W error`
-  can run.
+- #385 (Chad): move to Python 3.12. The SQLAlchemy import fix and warnings as errors
+  are already on `dev` (#390).
 - #386: `buffered_extract_test.py` writes into the real data folder, and the pylint
   backlog on `dev`. Both block the "tests and lint pass" check at step 7, on `dev` as
   much as here.
@@ -106,7 +98,5 @@ open although their work is on this epic.
 - Done on the branch, no PR: #228 (Phase 1), #230 (Phase 3).
 - Done by PR into the branch: #295 (#296), #303 (#304).
 - After step 3: #231 (Phase 4; #313 did the first part).
-- Done in the step 2 merge: #336 (Chad is confirming).
-- After step 3's two PRs: #229 (Phase 2).
 - After everything: #227 (the epic).
 - When you are happy with it as a findings record: #294.
