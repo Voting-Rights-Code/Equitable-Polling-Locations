@@ -22,6 +22,10 @@ This project is designed to be developed inside the `.devcontainer/`. Full first
 - **Readability over brevity** — spell out variable names (`polling_location` not `pl`, `equity_score` not `eq_s`). Short names only for loop counters and lambdas.
 - **Conventional Commits** — format: `type(scope): description`. Types: `feat`, `fix`, `refactor`, `test`, `chore`, `docs`. Scope: module name (`solver`, `database`, `scripts`).
 - **Before merging** — run `python run.py test` and `pylint python/`. All tests and lints must pass.
+- **Plain language** — write everything that a person will read to ISO 24495-1: main point first, short sentences, familiar words, one word per meaning.
+- **Summary first** — open every reply, doc, ticket, and PR with what it means for the reader, in words that a newcomer can follow. When I say I am not following, restate it in simpler words; do not add detail.
+- **Name things, not numbers** — never a bare ID. Say what it is, then give the id: `the deliverable-folder ticket (#380)`. The same for commits, steps, and options.
+- **Text that leaves the session** — before you draft a ticket, PR description, review reply, close comment, or anything I will paste, invoke the `team-writing` skill. Never say that a thing is done before it is done.
 
 ## Commands
 
