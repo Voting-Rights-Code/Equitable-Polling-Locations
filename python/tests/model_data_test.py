@@ -2,6 +2,7 @@
 
 # pylint: disable=line-too-long
 
+import math
 from itertools import product
 
 import pandas as pd
@@ -226,4 +227,24 @@ def test_filter_distance_data_allows_zero_distance(
 
     # Should not raise.
     model_data.filter_distance_data(testing_config_driving, df, False)
+
+
+def test_build_distance_data_log_replaces_zero_distance(testing_config_driving, tmp_path, monkeypatch):
+    ''' With log_distance, a distance of 0 is written as log(0.001). '''
+    monkeypatch.setattr(model_data, 'haversine', lambda *args, **kwargs: 0.0)
+    output_path = tmp_path / 'log_zero_distances.csv'
+
+    model_data.build_distance_data(
+        'csv',
+        census_year=testing_config_driving.census_year,
+        location=TEST_LOCATION,
+        driving=False,
+        log_distance=True,
+        potential_locations_path_override=TESTING_POTENTIAL_LOCATIONS_PATH,
+        output_path_override=str(output_path),
+    )
+
+    distance_df = pd.read_csv(output_path, index_col=0)
+    assert len(distance_df) > 0
+    assert distance_df['distance_m'].tolist() == pytest.approx([math.log(0.001)] * len(distance_df))
 
