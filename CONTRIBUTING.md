@@ -395,6 +395,13 @@ The procedure builds the new image under a separate name, tests it, and only the
 
     Claude Code must start with no login and must list your earlier sessions. From the host, one `python run.py` command that reads BigQuery must work.
 
+    The first time that the container has the `git-config` volume, set your name and email in the container. They are kept in the volume from then on:
+
+    ```bash
+    git config --global user.name "Your Name"
+    git config --global user.email "you@example.com"
+    ```
+
 8. To go back, if a check fails: check out the branch that you had, then
 
     ```bash
@@ -428,6 +435,7 @@ The R packages persist in a docker volume independently of the image, so they do
 - Git + Git LFS + `gh` CLI (GitHub CLI — used as git's credential helper for HTTPS operations; see [Git from inside the container](#git-from-inside-the-container-optional))
 - **gcloud CLI + auth state** persisted in a docker volume (`gcloud-config`), isolated from host — run `gcloud auth application-default login --no-launch-browser` once per machine; credentials feed BigQuery and other GCP calls automatically via `GOOGLE_APPLICATION_CREDENTIALS`
 - **gh auth state** persisted in a docker volume (`gh-config`), isolated from host — `gh auth login` once per machine, no host SSH keys needed
+- **Git's global settings** (name, email) persisted in a docker volume (`git-config`) — set them once per machine with `git config --global`
 - **Claude Code state** persisted in a docker volume (`claude-state`), isolated from host Claude — container auth, MCP servers, and plugins survive rebuilds and don't cross-contaminate with your host Claude install
 
 **Using the container's integrated terminal:**
@@ -916,6 +924,7 @@ The `claude` CLI is pre-installed in the image (baked in at build time via `.dev
 - **First run in the container:** `claude` will prompt you to authenticate via browser. Log in once; subsequent runs read the saved auth from the volume.
 - **Plugins and MCP servers installed on your host DO NOT appear in the container** (and vice versa). Install them separately inside the container via `/plugins` and `claude mcp add` if you need them in both places. See [GitHub MCP Server](#github-mcp-server) below for an example.
 - **To reset the container's Claude state** (forget auth, plugins, MCP config): from the **host terminal**, `docker volume rm equitable-polling-locations_claude-state`, then restart the container. Next `claude` run will prompt for login again.
+- **The Claude Code sandbox does not run inside the container.** `.claude/settings.json` turns the sandbox on, but the image does not have the two programs that the sandbox needs on Linux (`bubblewrap` and `socat`). Inside the container, Claude Code runs its commands without the sandbox, so the permission rules in `.claude/settings.json` are the only limit on them.
 
 **On the host (alternative):**
 
