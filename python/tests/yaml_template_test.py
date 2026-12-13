@@ -12,13 +12,20 @@ from python.utils.directory_constants import CONFIG_BASE_DIR
 # configs folder. They are session outputs, not tracked templates.
 E2E_OUTPUT_PREFIX = 'e2e_'
 
+# Strict, so that a template that starts to work fails the test until its entry is removed here.
 KNOWN_BROKEN_TEMPLATES = {
     os.path.join(
         'DeKalb_County_GA_no_bg_school_configs_driving_pre_EV_2024',
         'DeKalb_GA_no_bg_school_15.yaml_template',
-    ): 'Template has no field_to_vary or new_range.',
-    os.path.join('template_configs', 'config_template_example.yaml_template'): (
-        'Example to copy into its own folder first; its config_set does not match its folder.'
+    ): pytest.mark.xfail(
+        strict=True,
+        raises=KeyError,
+        reason='Template has no field_to_vary or new_range.',
+    ),
+    os.path.join('template_configs', 'config_template_example.yaml_template'): pytest.mark.xfail(
+        strict=True,
+        raises=ValueError,
+        reason='Example to copy into its own folder first; its config_set does not match its folder.',
     ),
 }
 
@@ -39,7 +46,8 @@ def _template_params() -> list:
     """Collect every template under the configs folder as a test parameter.
 
     Returns:
-        One ``pytest.param`` for each template, marked as skipped if it is a known broken template.
+        One ``pytest.param`` for each template, marked as an expected failure if it is a known
+        broken template.
     """
     template_paths = sorted(
         glob.glob(os.path.join(CONFIG_BASE_DIR, '**', '*.yaml_template'), recursive=True)
@@ -51,9 +59,14 @@ def _template_params() -> list:
             continue
         marks = []
         if relative_path in KNOWN_BROKEN_TEMPLATES:
-            marks.append(pytest.mark.skip(reason=KNOWN_BROKEN_TEMPLATES[relative_path]))
+            marks.append(KNOWN_BROKEN_TEMPLATES[relative_path])
         params.append(pytest.param(template_path, id=relative_path, marks=marks))
     return params
+
+
+def test_templates_are_found():
+    """The search finds at least one template, because pytest only skips an empty parameter list."""
+    assert _template_params(), f'No templates found under {CONFIG_BASE_DIR}'
 
 
 @pytest.mark.parametrize('template_path', _template_params())
