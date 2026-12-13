@@ -15,15 +15,18 @@ D2 is steps 2–5, D3 is step 6, and D4 is step 7.
 
 - The epic holds Phases 1–4 of driving time (#228–#231) and three fixes merged by PR
   (#296, #304, #315).
-- `dev` was last merged in on 2026-11-30 (`f713e1bd`, step 2). Since then `dev` has
-  gained #390 (pytest warnings as errors), so the branch is 2 commits behind `dev` and
-  58 ahead of it.
-- No branches hang off it, and no PRs are open against it.
+- `dev` was last merged in on 2026-12-12 (`4de36a83`). Since then `dev` has gained the
+  pandas PR (#396).
+- **Do not merge `dev` again until #234 (step 4) lands.** Before that, the merge adds a
+  crash when an old 3-column driving CSV is resumed. The merge will conflict in
+  `model_data.py`, `model_data_test.py` and `driving_distance_matrix.py`. After it, a
+  small PR makes the two pandas changes that are left on this branch. Details in the
+  [order-of-work comment on #234](https://github.com/Voting-Rights-Code/Equitable-Polling-Locations/issues/234#issuecomment-7682813587).
+- One PR is open against it: the template-loading test (#394, for #392 in step 3).
 - Known test failures, both also on `dev` and tracked there, not here:
   `buffered_extract_test.py` writes into the real `datasets/openrouteservice/` (#386),
-  and `pylint python/` already fails on `dev` (#386). #390 made warnings errors in
-  `pytest.ini` and fixed the SQLAlchemy import; this branch gets it at the next `dev`
-  merge.
+  and `pylint python/` already fails on `dev` (#386).
+- pytest treats warnings as errors on this branch, from #390 (`pytest.ini`).
 
 ## Order of work
 
