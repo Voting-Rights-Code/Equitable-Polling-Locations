@@ -18,6 +18,10 @@ D2 is steps 2–5, D3 is step 6, and D4 is step 7.
 - `dev` was last merged in on 2026-11-30 (`f713e1bd`, step 2). Since then `dev` has
   gained #390 (pytest warnings as errors), so the branch is 2 commits behind `dev` and
   58 ahead of it.
+- The next `dev` merge after the pandas PR (#396) lands will conflict in `model_data.py`,
+  `model_data_test.py` and `driving_distance_matrix.py`. In that merge, also convert
+  `duration_s` to numeric, as #396 does for `distance_m`. Details in the 2026-12-13
+  [comment on #234](https://github.com/Voting-Rights-Code/Equitable-Polling-Locations/issues/234#issuecomment-7682369211).
 - No branches hang off it, and no PRs are open against it.
 - Known test failures, both also on `dev` and tracked there, not here:
   `buffered_extract_test.py` writes into the real `datasets/openrouteservice/` (#386),
