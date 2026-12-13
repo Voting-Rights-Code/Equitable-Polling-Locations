@@ -224,7 +224,7 @@ docker compose -f .devcontainer/docker-compose.build.yml build
 
 Then open the project in Zed — it will start a container from the pre-built image. One-time setup per Zed contributor: Command Palette → search for `toolchain` → choose `/opt/conda/envs/equitable-polls/bin/python`. Zed's test runner needs this to find `pytest`. Additional pytest and pylint tasks are available via Command Palette → `task: spawn` (defined in `.zed/tasks.json`).
 
-Rebuild the image (same command above) when `.devcontainer/Dockerfile` or `environment.yml` changes, then rebuild the container from Zed.
+The command above builds straight to the tag `latest`. Use it only for the first build, when you have no image yet. When `.devcontainer/Dockerfile` or `environment.yml` changes later, use the procedure under "Rebuilding after `.devcontainer/Dockerfile` or `environment.yml` changes" below, which tests the new image before it replaces the one in use.
 
 VS Code's dev container extension does not have this bug — VS Code users have no manual pre-build step.
 
@@ -343,6 +343,8 @@ The procedure builds the new image under a separate name, tests it, and only the
 
 > **CAUTION:** Every checkout and worktree on your machine uses the image tag `equitable-polling-locations-app:latest`. After step 5, all of them run on the new image, including branches that do not have the new `environment.yml`. A rebuild from an older branch moves the image back.
 
+> **CAUTION:** After a pull that changes the files in `.devcontainer/`, VS Code can offer **Rebuild Container**. Do not accept it. That rebuild builds straight to `latest`, with no test and no way back. Dismiss the prompt and use the steps below.
+
 1. Keep the image that you have, so that you can go back:
 
     ```bash
@@ -361,8 +363,10 @@ The procedure builds the new image under a separate name, tests it, and only the
     printf 'services:\n  app:\n    image: equitable-polling-locations-app:candidate\n' > /tmp/candidate.yml
     docker compose -f .devcontainer/docker-compose.yml -f /tmp/candidate.yml run --rm app \
         python -c "import sys; print(sys.executable, sys.version)"
-    docker compose -f .devcontainer/docker-compose.yml -f /tmp/candidate.yml run --rm app pytest
+    docker compose -f .devcontainer/docker-compose.yml -f /tmp/candidate.yml run --rm app pytest -m "not e2e_db"
     ```
+
+    Leave out `-m "not e2e_db"` to include the database tests, if you have the `test` environment and credentials.
 
     The first command must print `/opt/conda/envs/equitable-polls/bin/python`. Do not test with a plain `docker run`: in this image a bare `python` there is the base conda Python, not the project environment.
 
@@ -498,7 +502,7 @@ conda env remove -n equitable-polls
 conda env create -f environment.yml
 ```
 
-Docker and Dev Container users: the conda env is baked into the image, so `environment.yml` changes are picked up at image rebuild. Follow the three-step procedure under "Rebuilding after `.devcontainer/Dockerfile` or `environment.yml` changes" in the [Dev Container](#dev-container--vs-code-or-zed-recommended-for-editor-integrated-development) section: build from the host, recreate the container, check the change. A rebuilt image benefits both the dev container and host-invoked `run.py` — they share one image.
+Docker and Dev Container users: the conda env is baked into the image, so `environment.yml` changes are picked up at image rebuild. Follow the procedure under "Rebuilding after `.devcontainer/Dockerfile` or `environment.yml` changes" in the [Dev Container](#dev-container--vs-code-or-zed-recommended-for-editor-integrated-development) section: build under a candidate tag, test it, then switch. A rebuilt image benefits both the dev container and host-invoked `run.py` — they share one image.
 
 ### IDE Setup for Local Conda (optional)
 
@@ -947,6 +951,7 @@ The following plugins from `claude-plugins-official` are declared in `.claude/se
 - **superpowers** — planning, code review, and development workflow skills
 - **commit-commands** — commit, push, and PR shortcuts
 - **pyright-lsp** — Python type checking and language server integration
+- **context7** — looks up current library documentation from a hosted service. `.claude/settings.json` also allows its tools (`mcp__plugin_context7_context7__*`), so Claude uses it without a prompt.
 
 `.devcontainer/post-create.sh` registers the `claude-plugins-official` marketplace and pre-installs these on first container boot, so they are ready the first time you run `claude`. A fresh `claude-state` volume has no marketplaces registered by default — without post-create.sh, the declared plugins would silently fail to resolve. To force a reinstall (e.g., after `docker volume rm equitable-polling-locations_claude-state`), rerun `bash .devcontainer/post-create.sh` inside the container or rebuild the container.
 

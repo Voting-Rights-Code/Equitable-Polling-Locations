@@ -32,9 +32,11 @@ echo "=== post-create.sh starting at $(date -Iseconds) ==="
 # subsequent mounts.
 sudo mkdir -p /home/vscode/.claude \
               /home/vscode/.config/gh \
+              /home/vscode/.config/git \
               /home/vscode/.config/gcloud
 sudo touch /home/vscode/.claude/.keep \
            /home/vscode/.config/gh/.keep \
+           /home/vscode/.config/git/.keep \
            /home/vscode/.config/gcloud/.keep
 sudo chown -R vscode:vscode /home/vscode/.claude /home/vscode/.config
 
@@ -87,9 +89,13 @@ fi
         && claude plugin install \
             superpowers@claude-plugins-official \
             commit-commands@claude-plugins-official \
-            pyright-lsp@claude-plugins-official \
-            context7@claude-plugins-official
+            pyright-lsp@claude-plugins-official
 ) || echo "WARNING: claude plugin pre-install incomplete. The plugins are still declared in .claude/settings.json, so Claude will prompt you on first use — there is no manual step required unless you want to investigate why the pre-install failed (check /tmp/post-create.log)."
+
+# context7 (current library documentation) installs in a command of its own,
+# so that a failure of this one plugin does not stop the three above.
+claude plugin install context7@claude-plugins-official \
+    || echo "WARNING: the context7 plugin was not installed. It is still declared in .claude/settings.json, so Claude will prompt you on first use."
 
 # ---------------------------------------------------------------------------
 # R package install (slow — runs last so it does not block anything above)

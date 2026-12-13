@@ -34,6 +34,9 @@ services:
             # container rebuilds. To reset (force re-login):
             # `docker volume rm equitable-polling-locations_gh-config`.
             - gh-config:/home/vscode/.config/gh
+            # Git's global settings (name, email, credential helper). Survives
+            # container rebuilds. GIT_CONFIG_GLOBAL below points git at it.
+            - git-config:/home/vscode/.config/git
             # Named volume for Claude Code state (auth tokens, MCP servers,
             # plugins, session history). Isolated from the host's ~/.claude/
             # because host and container can run different Claude versions,
@@ -69,6 +72,7 @@ services:
             # temp-file paths inside the allowed write set regardless of which
             # wrapper (run.py, make, pytest, etc.) spawned the process.
             - TMPDIR=/tmp
+            - GIT_CONFIG_GLOBAL=/home/vscode/.config/git/config
             # Default OpenRouteService matrix endpoint for generate_driving_distances_cli.
             # Points at the sibling `ors` service from docker-compose.ors.yml; the
             # same `name:` in the two compose files puts both services on the
@@ -101,6 +105,7 @@ volumes:
     # Persistent gh CLI auth state. Contributors run `gh auth login` once
     # per machine (device flow); the saved token lives here.
     gh-config:
+    git-config:
     # Persistent gcloud CLI auth state. Contributors run
     # `gcloud auth application-default login --no-launch-browser` once per
     # machine; Application Default Credentials live here.

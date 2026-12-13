@@ -154,6 +154,7 @@ RUN echo 'export PATH="/opt/conda/envs/equitable-polls/bin:/opt/conda/bin:$PATH"
 # the image.
 RUN mkdir -p /home/$USERNAME/.config \
              /home/$USERNAME/.config/gh \
+             /home/$USERNAME/.config/git \
              /home/$USERNAME/.config/gcloud \
              /home/$USERNAME/.claude && \
     chown -R $USERNAME:$USERNAME /home/$USERNAME/.config /home/$USERNAME/.claude
