@@ -99,7 +99,7 @@ def matrix_response_to_long_df(source_names, dest_names, distances) -> pd.DataFr
     )
     # A response in which every distance is null gives a column of None with
     # dtype object. pandas deprecated the concatenation of such a column with
-    # numeric ones, and a comparison such as `< 0` fails on it.
+    # numeric ones.
     df[DISTANCE_DISTANCE_M] = pd.to_numeric(df[DISTANCE_DISTANCE_M])
     return df
 
