@@ -182,7 +182,7 @@ The project ships with a [dev container](https://containers.dev/) config in `.de
 
 1. Open the project folder in VS Code
 2. When prompted "Folder contains a Dev Container configuration file", click **Reopen in Container** (or Command Palette → `Dev Containers: Reopen in Container`)
-3. VS Code builds the image automatically on first open (~5-10 minutes; progress shown in the output panel). Rebuild happens only when `.devcontainer/Dockerfile` or `environment.yml` changes.
+3. VS Code builds the image automatically on first open (~5-10 minutes; progress shown in the output panel). When `.devcontainer/Dockerfile` or `environment.yml` changes later, do not accept **Rebuild Container** from VS Code. Use the procedure under "Rebuilding after `.devcontainer/Dockerfile` or `environment.yml` changes" below.
 4. On first container creation, `postCreateCommand` installs R packages (~15-20 min, runs in the background). You can use the editor while it runs; R-dependent workflows just won't be available until it finishes. Subsequent opens are instant (packages persist in a docker volume).
 5. Recommended extensions (Python, Pylint, Debugpy) install automatically inside the container
 6. Open any file under `python/tests/` — **▶ Run Test** and **🐞 Debug Test** buttons appear inline above each test function. Test Explorer populates in the sidebar.
@@ -224,9 +224,54 @@ docker compose -f .devcontainer/docker-compose.build.yml build
 
 Then open the project in Zed — it will start a container from the pre-built image. One-time setup per Zed contributor: Command Palette → search for `toolchain` → choose `/opt/conda/envs/equitable-polls/bin/python`. Zed's test runner needs this to find `pytest`. Additional pytest and pylint tasks are available via Command Palette → `task: spawn` (defined in `.zed/tasks.json`).
 
-Rebuild the image (same command above) when `.devcontainer/Dockerfile` or `environment.yml` changes, then rebuild the container from Zed.
+The command above builds straight to the tag `latest`. Use it only for the first build, when you have no image yet. When `.devcontainer/Dockerfile` or `environment.yml` changes later, use the procedure under "Rebuilding after `.devcontainer/Dockerfile` or `environment.yml` changes" below, which tests the new image before it replaces the one in use.
 
 VS Code's dev container extension does not have this bug — VS Code users have no manual pre-build step.
+
+These caveats were written for an older Zed. They have not been checked again against a current Zed version; if Zed builds the image for you, the pre-build step is not needed.
+
+#### Host-created container (the editor stays on the host)
+
+You can also create the container from a host terminal and use your editor as a plain editor, with no dev-container mode. The container then does not depend on the editor: an editor restart does not touch it.
+
+```text
+host terminal ──▶ docker compose up -d ──▶ container (long-lived)
+editor on the host ──▶ edits the files in the project folder (shared with the container)
+one terminal ──▶ docker compose exec ──▶ a shell inside the container
+```
+
+1. Create the container, only when none exists:
+
+    ```bash
+    docker compose -f .devcontainer/docker-compose.yml up -d
+    ```
+
+2. Run the setup script by hand, one time after each creation. No editor runs it for a host-created container:
+
+    ```bash
+    docker compose -f .devcontainer/docker-compose.yml exec -u vscode app bash .devcontainer/post-create.sh
+    ```
+
+3. Open a shell in the container:
+
+    ```bash
+    docker compose -f .devcontainer/docker-compose.yml exec -u vscode app bash
+    ```
+
+    The variables from the compose file (`PATH`, `CLAUDE_CONFIG_DIR`, and the others) are set in this shell.
+
+4. For daily use, stop and start the container:
+
+    ```bash
+    docker compose -f .devcontainer/docker-compose.yml stop
+    docker compose -f .devcontainer/docker-compose.yml start
+    ```
+
+> **CAUTION:** `docker compose up -d` replaces a container when its configuration is different from the compose file, and everything that was installed by hand inside the old container is lost. Use `up -d` on purpose, after a change to the compose file or to the image. Otherwise use `start`.
+
+> **CAUTION:** In this workflow, do not click **Reopen in Container** or **Rebuild Container** in the editor. The editor can replace the container that you created.
+
+One launcher owns the long-lived container: the host terminal or the editor, not the two in turn.
 
 **Verifying the container is ready:**
 
@@ -292,24 +337,115 @@ The next container start re-runs the full install.
 
 **Rebuilding after `.devcontainer/Dockerfile` or `environment.yml` changes:**
 
-One procedure for both editors:
+The procedure builds the new image under a separate name, tests it, and only then switches. Run every command from a host terminal, in the repository root. The commands are the same in PowerShell on Windows and in a Mac or Linux terminal.
 
-1. Build the image from a host terminal: `docker compose -f .devcontainer/docker-compose.build.yml build`.
-2. Recreate the container. VS Code: Command Palette → `Dev Containers: Rebuild Container`. Zed: close the window, run `docker rm -f equitable-polling-locations-app-1`, and reopen the project.
-3. Check that the change is present, for example a new tool's `--version`.
+> **CAUTION:** Never run `docker compose down -v`. The `-v` option deletes the volumes that hold your logins (GitHub, Google Cloud, Claude Code) and the R packages.
 
-VS Code can also build the image on its own during `Rebuild Container`, but a container has come up on the old image after that step. Step 1 makes the build explicit. Zed never builds the image; see [Zed caveats](#zed-caveats).
+> **CAUTION:** Every checkout and worktree on your machine uses the image tag `equitable-polling-locations-app:latest`. After step 5, all of them run on the new image, including branches that do not have the new `environment.yml`. A rebuild from an older branch moves the image back.
+
+> **CAUTION:** After a pull that changes the files in `.devcontainer/`, VS Code can offer **Rebuild Container**. Do not accept it. That rebuild builds straight to `latest`, with no test and no way back. Dismiss the prompt and use the steps below.
+
+Before step 1, check the names of your volumes:
+
+```bash
+docker volume ls
+```
+
+They must start with `equitable-polling-locations_`, for example `equitable-polling-locations_claude-state`. If they have another prefix, stop and ask a maintainer. The new container would not find volumes with another prefix, and your logins and R packages would look lost.
+
+1. Keep the image that you have, so that you can go back:
+
+    ```bash
+    docker tag equitable-polling-locations-app:latest equitable-polling-locations-app:previous
+    ```
+
+2. Build the new image under a candidate tag, not `latest`:
+
+    ```bash
+    docker build -t equitable-polling-locations-app:candidate -f .devcontainer/Dockerfile .
+    ```
+
+3. Test the candidate through compose. The second compose file, `.devcontainer/docker-compose.candidate.yml`, replaces only the image name:
+
+    ```bash
+    docker compose -f .devcontainer/docker-compose.yml -f .devcontainer/docker-compose.candidate.yml run --rm app python -c "import sys; print(sys.executable, sys.version)"
+    docker compose -f .devcontainer/docker-compose.yml -f .devcontainer/docker-compose.candidate.yml run --rm app pytest -m "not e2e_db"
+    ```
+
+    Leave out `-m "not e2e_db"` to include the database tests, if you have the `test` environment and credentials.
+
+    The first command must print `/opt/conda/envs/equitable-polls/bin/python`. Do not test with a plain `docker run`: in this image a bare `python` there is the base conda Python, not the project environment.
+
+4. Close every session in the container: Claude Code, terminals, and the editor if it is attached. In VS Code, use **File → Close Remote Connection**.
+
+    If your container was created before `CLAUDE_CONFIG_DIR` was set in the compose file, do the one-time check below the procedure now, before step 5.
+
+5. Remove the container and make the candidate the image:
+
+    ```bash
+    docker compose -f .devcontainer/docker-compose.yml down
+    docker tag equitable-polling-locations-app:candidate equitable-polling-locations-app:latest
+    ```
+
+6. Create the container again.
+    - **Host-created container:** steps 1 and 2 of [Host-created container](#host-created-container-the-editor-stays-on-the-host).
+    - **VS Code:** open the folder and choose **Reopen in Container**.
+    - **Zed:** open the project. See [Zed caveats](#zed-caveats).
+
+7. Check the new container. From the host, `docker ps` must show the container `equitable-polling-locations-app-1`. Then, in a shell inside the container:
+
+    ```bash
+    python --version       # the version in environment.yml
+    claude --version
+    gh auth status
+    Rscript R/tests/r_smoke_test.R
+    ```
+
+    Claude Code must start with no login and must list your earlier sessions. If you use `run.py` from the host, one command that reads BigQuery must work.
+
+    If you use the routing service (ORS), stop it and start it again from this checkout (`python run.py ors_down_cli`, then `python run.py ors_up_cli <state>`), so that the new container can reach it.
+
+    The first time that the container has the `git-config` volume, set your name and email in the container. They are kept in the volume from then on:
+
+    ```bash
+    git config --global user.name "Your Name"
+    git config --global user.email "you@example.com"
+    ```
+
+8. To go back, if a check fails: check out the branch that you had, then
+
+    ```bash
+    docker compose -f .devcontainer/docker-compose.yml down
+    docker tag equitable-polling-locations-app:previous equitable-polling-locations-app:latest
+    ```
+
+    and create the container again (step 6).
+
+**One time only, for a container that was created before `CLAUDE_CONFIG_DIR` was set in the compose file.** Before step 5, check where the Claude Code state file is:
+
+```bash
+docker exec -u vscode equitable-polling-locations-app-1 ls -la /home/vscode/.claude.json
+```
+
+If the output starts with `l`, the file is a link into the volume, and you have nothing to do. If it starts with `-`, the file is a plain file outside the volume. Copy it into the volume, or Claude Code starts as a first launch after the rebuild:
+
+```bash
+docker exec -u vscode equitable-polling-locations-app-1 cp -p /home/vscode/.claude.json /home/vscode/.claude/.claude.json
+```
+
+**File owner on a Linux host.** `.devcontainer/devcontainer.json` sets `"updateRemoteUserUID": false`, so the user `vscode` in the container keeps user ID 1000. On a Linux host where your user ID is not 1000, files that the container writes in the project folder belong to ID 1000 on the host.
 
 The R packages persist in a docker volume independently of the image, so they don't reinstall on image rebuild. To force a clean R reinstall: `docker volume rm equitable-polling-locations_r-site-library`.
 
 **What's in the container:**
 
-- Python 3.11 + the pinned conda env `equitable-polls` (pytest, pylint, geopandas, etc.) — baked into the image
+- Python 3.12 + the pinned conda env `equitable-polls` (pytest, pylint, geopandas, etc.) — baked into the image
 - **R 4.3** + the project's R packages (`data.table`, `sf`, `ggplot2`, `bigrquery`, `lintr`, `styler`, `languageserver`, etc. — the pinned list is `renv.lock`) — R binary baked into image; packages installed on first container start and persisted in a docker volume
-- Node.js 20 + `claude` CLI (for [Claude Code](#claude-code))
+- `claude` CLI (for [Claude Code](#claude-code)), installed with the native installer so that it updates itself, and Node.js 22 for Claude Code plugins
 - Git + Git LFS + `gh` CLI (GitHub CLI — used as git's credential helper for HTTPS operations; see [Git from inside the container](#git-from-inside-the-container-optional))
 - **gcloud CLI + auth state** persisted in a docker volume (`gcloud-config`), isolated from host — run `gcloud auth application-default login --no-launch-browser` once per machine; credentials feed BigQuery and other GCP calls automatically via `GOOGLE_APPLICATION_CREDENTIALS`
 - **gh auth state** persisted in a docker volume (`gh-config`), isolated from host — `gh auth login` once per machine, no host SSH keys needed
+- **Git's global settings** (name, email) persisted in a docker volume (`git-config`) — set them once per machine with `git config --global`
 - **Claude Code state** persisted in a docker volume (`claude-state`), isolated from host Claude — container auth, MCP servers, and plugins survive rebuilds and don't cross-contaminate with your host Claude install
 
 **Using the container's integrated terminal:**
@@ -384,7 +520,7 @@ conda env remove -n equitable-polls
 conda env create -f environment.yml
 ```
 
-Docker and Dev Container users: the conda env is baked into the image, so `environment.yml` changes are picked up at image rebuild. Follow the three-step procedure under "Rebuilding after `.devcontainer/Dockerfile` or `environment.yml` changes" in the [Dev Container](#dev-container--vs-code-or-zed-recommended-for-editor-integrated-development) section: build from the host, recreate the container, check the change. A rebuilt image benefits both the dev container and host-invoked `run.py` — they share one image.
+Docker and Dev Container users: the conda env is baked into the image, so `environment.yml` changes are picked up at image rebuild. Follow the procedure under "Rebuilding after `.devcontainer/Dockerfile` or `environment.yml` changes" in the [Dev Container](#dev-container--vs-code-or-zed-recommended-for-editor-integrated-development) section: build under a candidate tag, test it, then switch. A rebuilt image benefits both the dev container and host-invoked `run.py` — they share one image.
 
 ### IDE Setup for Local Conda (optional)
 
@@ -798,6 +934,7 @@ The `claude` CLI is pre-installed in the image (baked in at build time via `.dev
 - **First run in the container:** `claude` will prompt you to authenticate via browser. Log in once; subsequent runs read the saved auth from the volume.
 - **Plugins and MCP servers installed on your host DO NOT appear in the container** (and vice versa). Install them separately inside the container via `/plugins` and `claude mcp add` if you need them in both places. See [GitHub MCP Server](#github-mcp-server) below for an example.
 - **To reset the container's Claude state** (forget auth, plugins, MCP config): from the **host terminal**, `docker volume rm equitable-polling-locations_claude-state`, then restart the container. Next `claude` run will prompt for login again.
+- **The Claude Code sandbox does not run inside the container.** `.claude/settings.json` turns the sandbox on, but the image does not have the two programs that the sandbox needs on Linux (`bubblewrap` and `socat`). Inside the container, Claude Code runs its commands without the sandbox, so the permission rules in `.claude/settings.json` are the only limit on them.
 
 **On the host (alternative):**
 
