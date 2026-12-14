@@ -166,8 +166,11 @@ RUN mkdir -p /home/$USERNAME/.config \
 # With the backup left in, a new claude-state volume gets a copy of it, and
 # Claude Code then tells the user to restore a state file from the image
 # build. The link puts claude on the fixed PATH that the compose file sets.
+# The version check makes the build fail when the download fails: without
+# pipefail, `curl | bash` succeeds on an empty script.
 USER $USERNAME
 RUN curl -fsSL https://claude.ai/install.sh | bash \
+    && /home/$USERNAME/.local/bin/claude --version \
     && rm -f /home/$USERNAME/.claude.json \
     && rm -rf /home/$USERNAME/.claude/backups
 USER root

@@ -182,7 +182,7 @@ The project ships with a [dev container](https://containers.dev/) config in `.de
 
 1. Open the project folder in VS Code
 2. When prompted "Folder contains a Dev Container configuration file", click **Reopen in Container** (or Command Palette → `Dev Containers: Reopen in Container`)
-3. VS Code builds the image automatically on first open (~5-10 minutes; progress shown in the output panel). Rebuild happens only when `.devcontainer/Dockerfile` or `environment.yml` changes.
+3. VS Code builds the image automatically on first open (~5-10 minutes; progress shown in the output panel). When `.devcontainer/Dockerfile` or `environment.yml` changes later, do not accept **Rebuild Container** from VS Code. Use the procedure under "Rebuilding after `.devcontainer/Dockerfile` or `environment.yml` changes" below.
 4. On first container creation, `postCreateCommand` installs R packages (~15-20 min, runs in the background). You can use the editor while it runs; R-dependent workflows just won't be available until it finishes. Subsequent opens are instant (packages persist in a docker volume).
 5. Recommended extensions (Python, Pylint, Debugpy) install automatically inside the container
 6. Open any file under `python/tests/` — **▶ Run Test** and **🐞 Debug Test** buttons appear inline above each test function. Test Explorer populates in the sidebar.
@@ -345,6 +345,14 @@ The procedure builds the new image under a separate name, tests it, and only the
 
 > **CAUTION:** After a pull that changes the files in `.devcontainer/`, VS Code can offer **Rebuild Container**. Do not accept it. That rebuild builds straight to `latest`, with no test and no way back. Dismiss the prompt and use the steps below.
 
+Before step 1, check the names of your volumes:
+
+```bash
+docker volume ls
+```
+
+They must start with `equitable-polling-locations_`, for example `equitable-polling-locations_claude-state`. If they have another prefix, stop and ask a maintainer. The new container would not find volumes with another prefix, and your logins and R packages would look lost.
+
 1. Keep the image that you have, so that you can go back:
 
     ```bash
@@ -368,7 +376,9 @@ The procedure builds the new image under a separate name, tests it, and only the
 
     The first command must print `/opt/conda/envs/equitable-polls/bin/python`. Do not test with a plain `docker run`: in this image a bare `python` there is the base conda Python, not the project environment.
 
-4. Close every session in the container: Claude Code, terminals, and the editor if it is attached.
+4. Close every session in the container: Claude Code, terminals, and the editor if it is attached. In VS Code, use **File → Close Remote Connection**.
+
+    If your container was created before `CLAUDE_CONFIG_DIR` was set in the compose file, do the one-time check below the procedure now, before step 5.
 
 5. Remove the container and make the candidate the image:
 
@@ -382,7 +392,7 @@ The procedure builds the new image under a separate name, tests it, and only the
     - **VS Code:** open the folder and choose **Reopen in Container**.
     - **Zed:** open the project. See [Zed caveats](#zed-caveats).
 
-7. Check the new container:
+7. Check the new container. From the host, `docker ps` must show the container `equitable-polling-locations-app-1`. Then, in a shell inside the container:
 
     ```bash
     python --version       # the version in environment.yml
@@ -391,7 +401,9 @@ The procedure builds the new image under a separate name, tests it, and only the
     Rscript R/tests/r_smoke_test.R
     ```
 
-    Claude Code must start with no login and must list your earlier sessions. From the host, one `python run.py` command that reads BigQuery must work.
+    Claude Code must start with no login and must list your earlier sessions. If you use `run.py` from the host, one command that reads BigQuery must work.
+
+    If you use the routing service (ORS), stop it and start it again from this checkout (`python run.py ors_down_cli`, then `python run.py ors_up_cli <state>`), so that the new container can reach it.
 
     The first time that the container has the `git-config` volume, set your name and email in the container. They are kept in the volume from then on:
 

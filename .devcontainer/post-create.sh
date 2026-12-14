@@ -50,8 +50,11 @@ sudo chown -R vscode:vscode /home/vscode/.claude /home/vscode/.config
 # safe.directory handles the UID-mismatch git reports when the repo is
 # mounted from a host with a different owner. lfs install/pull happens
 # here (not at image time) because it needs the bind-mounted repo.
+# --replace-all with --fixed-value keeps exactly one line for the workspace:
+# the global git config is in the git-config volume, so a plain --add would
+# write one more identical line on every run.
 WORKSPACE="${CONTAINER_WORKSPACE_FOLDER:-/workspaces/Equitable-Polling-Locations}"
-git config --global --add safe.directory "$WORKSPACE"
+git config --global --replace-all --fixed-value safe.directory "$WORKSPACE" "$WORKSPACE"
 git lfs install --local --force
 git lfs pull
 
