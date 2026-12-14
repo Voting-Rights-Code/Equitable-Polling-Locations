@@ -22,7 +22,7 @@ D2 is steps 2–5, D3 is step 6, and D4 is step 7.
   `model_data.py`, `model_data_test.py` and `driving_distance_matrix.py`. After it, a
   small PR makes the two pandas changes that are left on this branch. Details in the
   [order-of-work comment on #234](https://github.com/Voting-Rights-Code/Equitable-Polling-Locations/issues/234#issuecomment-7682813587).
-- One PR is open against it: the template-loading test (#394, for #392 in step 3).
+- No PRs are open against it.
 - Known test failures, both also on `dev` and tracked there, not here:
   `buffered_extract_test.py` writes into the real `datasets/openrouteservice/` (#386),
   and `pylint python/` already fails on `dev` (#386).
@@ -38,8 +38,8 @@ D2 is steps 2–5, D3 is step 6, and D4 is step 7.
    - ~~**The template sweep, in #384.**~~ Done 2026-12-06.
    - ~~**`metric` defaults to `haversine`, in a separate PR after #384.**~~ Done
      2026-12-06 (#393), with the check that `driving` is a boolean. #229 is closed.
-   - **#392: a test that every tracked template generates configs that load.** It
-     must pass with the `haversine` default in place.
+   - ~~**#392: a test that every tracked template generates configs that load.**~~ Done
+     2026-12-13 (#394).
    - **#231: R handles configs with no `metric`.** In `load_config_data`, fill a
      missing `metric` from `driving`; today old DB rows with a NULL `metric` silently
      give NA distances. Also add `metric` to the single-config branch of
@@ -75,7 +75,7 @@ D2 is steps 2–5, D3 is step 6, and D4 is step 7.
 | Ticket | What | Step |
 |---|---|---|
 | ~~#229~~ | ~~The deferred `.yaml_template` sweep, then the `haversine` default.~~ Done in #384 and #393. | 1, 3 |
-| #392 | A test that every tracked `.yaml_template` generates configs that load. | 3 |
+| ~~#392~~ | ~~A test that every tracked `.yaml_template` generates configs that load.~~ Done in #394. | 3 |
 | #231 | R handles configs with no `metric` (old DB rows give NA distances today). | 3 |
 | ~~#336~~ | ~~Reconcile with #325's rework, and adopt the #305 fix.~~ Done in `f713e1bd`. | 2 |
 | #234 | Symmetric distance/duration check, and an upgrade path for legacy 3-column CSVs. | 4 |
@@ -99,7 +99,7 @@ GitHub closes a ticket from a PR only when the PR merges into `main`, so these s
 open although their work is on this epic.
 
 - Done on the branch, no PR: #228 (Phase 1), #230 (Phase 3).
-- Done by PR into the branch: #295 (#296), #303 (#304).
+- Done by PR into the branch: #295 (#296), #303 (#304), #392 (#394).
 - After step 3: #231 (Phase 4; #313 did the first part).
 - After everything: #227 (the epic).
 - When you are happy with it as a findings record: #294.
