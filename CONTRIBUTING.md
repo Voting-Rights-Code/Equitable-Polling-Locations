@@ -958,7 +958,6 @@ The following plugins from `claude-plugins-official` are declared in `.claude/se
 - **superpowers** — planning, code review, and development workflow skills
 - **commit-commands** — commit, push, and PR shortcuts
 - **pyright-lsp** — Python type checking and language server integration
-- **context7** — looks up current library documentation from a hosted service. `.claude/settings.json` also allows its tools (`mcp__plugin_context7_context7__*`), so Claude uses it without a prompt.
 
 `.devcontainer/post-create.sh` registers the `claude-plugins-official` marketplace and pre-installs these on first container boot, so they are ready the first time you run `claude`. A fresh `claude-state` volume has no marketplaces registered by default — without post-create.sh, the declared plugins would silently fail to resolve. To force a reinstall (e.g., after `docker volume rm equitable-polling-locations_claude-state`), rerun `bash .devcontainer/post-create.sh` inside the container or rebuild the container.
 

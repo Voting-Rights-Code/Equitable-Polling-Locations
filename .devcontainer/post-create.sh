@@ -91,7 +91,7 @@ fi
 # One install command for each plugin: `claude plugin install` takes one
 # plugin, and it ignores any further names with no error. A failure of one
 # plugin does not stop the others.
-for plugin in superpowers commit-commands pyright-lsp context7; do
+for plugin in superpowers commit-commands pyright-lsp; do
     claude plugin install "${plugin}@claude-plugins-official" \
         || echo "WARNING: the ${plugin} plugin was not installed. It is still declared in .claude/settings.json, so Claude will prompt you on first use."
 done
