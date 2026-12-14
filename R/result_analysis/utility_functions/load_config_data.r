@@ -149,7 +149,7 @@ fill_missing_metric <- function(config_dt){
 		config_dt[ , driving := FALSE]}
 
 	#fill empty metrics only: driving rows first, then the rest
-	config_dt[(is.na(metric) | metric == 'NA') & driving == TRUE, metric := 'driving_distance']
+	config_dt[(is.na(metric) | metric == 'NA') & as.logical(driving) == TRUE, metric := 'driving_distance']
 	config_dt[is.na(metric) | metric == 'NA', metric := 'haversine']
 	return(config_dt)
 }

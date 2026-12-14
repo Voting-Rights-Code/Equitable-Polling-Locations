@@ -62,11 +62,11 @@ source('R/result_analysis/Basic_analysis_configs/Monongalia_County_original_driv
 #and that the location is in the indicated dataset
 orig_config_dt <- load_config_data(LOCATION, ORIG_CONFIG_FOLDER)
 potential_config_dt <- load_config_data(LOCATION, POTENTIAL_CONFIG_FOLDER)
-config_dt_list<-c(orig_config_dt, potential_config_dt)
+config_dt_list<-list(orig_config_dt, potential_config_dt)
 
 #get driving flags
-DRIVING_FLAG <- set_global_flag(config_dt_list, 'driving')
-
+all_configs_dt <- rbindlist(config_dt_list, fill = TRUE)
+DRIVING_FLAG <- set_global_flag(all_configs_dt, 'driving')
 
 #######
 #Read in data
