@@ -138,6 +138,22 @@ check_location_valid <- function(location, config_dt){
 	}
 }
 
+fill_missing_metric <- function(config_dt){
+	#Backwards compatibility function for new metric field.
+	#If metric is missing, infer it from driving flag.
+
+	#First make sure both columns exist
+	if (!('metric' %in% names(config_dt))){
+		config_dt[ , metric := NA_character_]}
+	if (!('driving' %in% names(config_dt))){
+		config_dt[ , driving := FALSE]}
+
+	#fill empty metrics only: driving rows first, then the rest
+	config_dt[(is.na(metric) | metric == 'NA') & driving == TRUE, metric := 'driving_distance']
+	config_dt[is.na(metric) | metric == 'NA', metric := 'haversine']
+	return(config_dt)
+}
+
 #Read in config data
 load_config_data <- function(location, config_folder, read_from_csv = READ_FROM_CSV, con = POLLING_CON){
 	#if config_folder is NULL, and HISTORIC_FLAG return NULL
@@ -151,6 +167,8 @@ load_config_data <- function(location, config_folder, read_from_csv = READ_FROM_
 	}
 	#then check that the location is in the data
 	check_location_valid(location, config_dt)
+	#older configs have no metric; infer it from driving
+	config_dt <- fill_missing_metric(config_dt)
 
 	return(config_dt)
 }
