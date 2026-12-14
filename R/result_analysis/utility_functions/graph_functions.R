@@ -117,7 +117,8 @@ create_descriptor_field <- function(config_dt, field_of_interest){
 		#1a) otherwise, check that that the field of interest is in the config data, 
 		#and create varying_dt. Else, throw error
 		if (field_of_interest %in% names(config_dt)){
-			varying_cols <- c(field_of_interest, 'config_name')
+			#always carry metric through; unique() in case metric is the field of interest
+			varying_cols <- unique(c(field_of_interest, 'config_name', 'metric'))
 			varying_dt <- config_dt[ , ..varying_cols]}
 		else{
 			stop('FIELD_OF_INTEREST value is not a valid config field')
