@@ -337,7 +337,7 @@ The next container start re-runs the full install.
 
 **Rebuilding after `.devcontainer/Dockerfile` or `environment.yml` changes:**
 
-The procedure builds the new image under a separate name, tests it, and only then switches. Run every command from a host terminal, in the repository root.
+The procedure builds the new image under a separate name, tests it, and only then switches. Run every command from a host terminal, in the repository root. The commands are the same in PowerShell on Windows and in a Mac or Linux terminal.
 
 > **CAUTION:** Never run `docker compose down -v`. The `-v` option deletes the volumes that hold your logins (GitHub, Google Cloud, Claude Code) and the R packages.
 
@@ -357,13 +357,11 @@ The procedure builds the new image under a separate name, tests it, and only the
     docker build -t equitable-polling-locations-app:candidate -f .devcontainer/Dockerfile .
     ```
 
-3. Test the candidate through compose, with a second compose file that replaces only the image name:
+3. Test the candidate through compose. The second compose file, `.devcontainer/docker-compose.candidate.yml`, replaces only the image name:
 
     ```bash
-    printf 'services:\n  app:\n    image: equitable-polling-locations-app:candidate\n' > /tmp/candidate.yml
-    docker compose -f .devcontainer/docker-compose.yml -f /tmp/candidate.yml run --rm app \
-        python -c "import sys; print(sys.executable, sys.version)"
-    docker compose -f .devcontainer/docker-compose.yml -f /tmp/candidate.yml run --rm app pytest -m "not e2e_db"
+    docker compose -f .devcontainer/docker-compose.yml -f .devcontainer/docker-compose.candidate.yml run --rm app python -c "import sys; print(sys.executable, sys.version)"
+    docker compose -f .devcontainer/docker-compose.yml -f .devcontainer/docker-compose.candidate.yml run --rm app pytest -m "not e2e_db"
     ```
 
     Leave out `-m "not e2e_db"` to include the database tests, if you have the `test` environment and credentials.
