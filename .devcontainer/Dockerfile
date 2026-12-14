@@ -161,12 +161,15 @@ RUN mkdir -p /home/$USERNAME/.config \
 
 # Claude Code by the native installer, as vscode, so that it can update
 # itself. (An npm install as root cannot: root owns the files.) The installer
-# leaves a state file in the home folder; remove it, so the image carries no
-# Claude state. The link puts claude on the fixed PATH that the compose file
-# sets.
+# leaves a state file in the home folder and a backup of it in
+# ~/.claude/backups; remove the two, so the image carries no Claude state.
+# With the backup left in, a new claude-state volume gets a copy of it, and
+# Claude Code then tells the user to restore a state file from the image
+# build. The link puts claude on the fixed PATH that the compose file sets.
 USER $USERNAME
 RUN curl -fsSL https://claude.ai/install.sh | bash \
-    && rm -f /home/$USERNAME/.claude.json
+    && rm -f /home/$USERNAME/.claude.json \
+    && rm -rf /home/$USERNAME/.claude/backups
 USER root
 RUN ln -sf /home/$USERNAME/.local/bin/claude /usr/local/bin/claude
 

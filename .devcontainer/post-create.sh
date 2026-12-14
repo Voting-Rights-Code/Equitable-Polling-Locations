@@ -85,17 +85,16 @@ fi
 # instead of the pre-installed state.
 (
     claude plugin marketplace add anthropics/claude-plugins-official \
-        && claude plugin marketplace update \
-        && claude plugin install \
-            superpowers@claude-plugins-official \
-            commit-commands@claude-plugins-official \
-            pyright-lsp@claude-plugins-official
-) || echo "WARNING: claude plugin pre-install incomplete. The plugins are still declared in .claude/settings.json, so Claude will prompt you on first use — there is no manual step required unless you want to investigate why the pre-install failed (check /tmp/post-create.log)."
+        && claude plugin marketplace update
+) || echo "WARNING: the claude-plugins-official marketplace was not registered. The plugin installs below will fail (check /tmp/post-create.log)."
 
-# context7 (current library documentation) installs in a command of its own,
-# so that a failure of this one plugin does not stop the three above.
-claude plugin install context7@claude-plugins-official \
-    || echo "WARNING: the context7 plugin was not installed. It is still declared in .claude/settings.json, so Claude will prompt you on first use."
+# One install command for each plugin: `claude plugin install` takes one
+# plugin, and it ignores any further names with no error. A failure of one
+# plugin does not stop the others.
+for plugin in superpowers commit-commands pyright-lsp context7; do
+    claude plugin install "${plugin}@claude-plugins-official" \
+        || echo "WARNING: the ${plugin} plugin was not installed. It is still declared in .claude/settings.json, so Claude will prompt you on first use."
+done
 
 # ---------------------------------------------------------------------------
 # R package install (slow — runs last so it does not block anything above)
