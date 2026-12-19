@@ -58,18 +58,22 @@ def _emit(message: str, level: int, log_fh: TextIO, verbosity: int) -> None:
         print(message)
 
 
-def get_origins_with_blank_distances(df: pd.DataFrame) -> set:
-    '''Return the set of origin ids that have any null driving distance.
+def get_origins_with_blank_metrics(df: pd.DataFrame) -> set:
+    '''Return the set of origin ids that have a null ``distance_m`` or ``duration_s`` on any row.
+
+    A frame with no ``duration_s`` column (a file generated before duration
+    existed) counts as blank in that column on every row.
 
     Args:
-        df: A DataFrame with columns ``id_orig`` and ``distance_m``.
+        df: A DataFrame with columns ``id_orig``, ``distance_m`` and ``duration_s``.
 
     Returns:
-        A set of ``id_orig`` values whose ``distance_m`` is null for at least
-        one destination.
+        A set of ``id_orig`` values whose ``distance_m`` or ``duration_s`` is null
+        for at least one destination.
     '''
-    missing_rows = df[pd.isnull(df[DISTANCE_DISTANCE_M])]
-    return set(missing_rows[DISTANCE_ID_ORIG])
+    distance_and_duration = df.reindex(columns=[DISTANCE_DISTANCE_M, DISTANCE_DURATION_S])
+    is_blank = distance_and_duration.isna().any(axis=1)
+    return set(df.loc[is_blank, DISTANCE_ID_ORIG])
 
 
 def matrix_response_to_long_df(source_names, dest_names, distances, durations) -> pd.DataFrame:

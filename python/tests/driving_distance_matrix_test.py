@@ -15,7 +15,7 @@ from python.utils.driving_distance_matrix import (
     _emit,
     _reject_negative_metric_values,
     build_distance_matrix,
-    get_origins_with_blank_distances,
+    get_origins_with_blank_metrics,
     matrix_response_to_long_df,
     identify_unmatched_pairs,
 )
@@ -30,24 +30,43 @@ SAMPLE_LOCATIONS = {
 }
 
 
-class TestGetOriginsWithBlankDistances:
-    '''Identify origins with any null driving distance.'''
+class TestGetOriginsWithBlankMetrics:
+    '''Identify origins with any null distance_m or duration_s.'''
 
-    def test_returns_origins_with_at_least_one_null(self):
+    def test_returns_origins_with_a_blank_distance(self):
         df = pd.DataFrame({
             'id_orig': ['a', 'a', 'b', 'b', 'c'],
             'id_dest': ['x', 'y', 'x', 'y', 'x'],
             'distance_m': [10.0, None, 20.0, 30.0, None],
+            'duration_s': [1.0, 2.0, 3.0, 4.0, 5.0],
         })
-        assert get_origins_with_blank_distances(df) == {'a', 'c'}
+        assert get_origins_with_blank_metrics(df) == {'a', 'c'}
+
+    def test_returns_origins_with_a_blank_duration(self):
+        df = pd.DataFrame({
+            'id_orig': ['a', 'a', 'b', 'b', 'c'],
+            'id_dest': ['x', 'y', 'x', 'y', 'x'],
+            'distance_m': [10.0, 15.0, 20.0, 30.0, 40.0],
+            'duration_s': [1.0, None, 3.0, 4.0, None],
+        })
+        assert get_origins_with_blank_metrics(df) == {'a', 'c'}
+
+    def test_returns_every_origin_when_duration_column_is_absent(self):
+        df = pd.DataFrame({
+            'id_orig': ['a', 'b'],
+            'id_dest': ['x', 'x'],
+            'distance_m': [10.0, 20.0],
+        })
+        assert get_origins_with_blank_metrics(df) == {'a', 'b'}
 
     def test_returns_empty_set_when_none_missing(self):
         df = pd.DataFrame({
             'id_orig': ['a', 'b'],
             'id_dest': ['x', 'x'],
             'distance_m': [10.0, 20.0],
+            'duration_s': [1.0, 2.0],
         })
-        assert get_origins_with_blank_distances(df) == set()
+        assert get_origins_with_blank_metrics(df) == set()
 
 
 class TestMatrixResponseToLongDf:

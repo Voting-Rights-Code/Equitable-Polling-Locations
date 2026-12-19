@@ -30,7 +30,7 @@ from python.solver.model_config import PollingModelConfig
 from python.solver.model_data import get_blocks_gdf, load_potential_locations_csv
 from python.utils.driving_distance_matrix import (
     build_distance_matrix,
-    get_origins_with_blank_distances,
+    get_origins_with_blank_metrics,
     identify_unmatched_pairs,
 )
 from python.utils.ors_setup import state_slug_from_location
@@ -195,7 +195,7 @@ def _report_unrouted_origins(df: pd.DataFrame,
     See docs/to_run.md (section "Unroutable origins fail the run") for details.
 
     Two failure shapes are distinguished: absent origins with no rows at all recorded in the df
-    on file and blank origins whose rows carry a blank ``distance_m``. 
+    on file and blank origins whose rows carry a blank ``distance_m`` or ``duration_s``.
     
     Blank origins come from rows that a person added or edited by hand. Resume
     sends every incomplete row to ORS again, so a blank row left after the fetch
@@ -221,7 +221,7 @@ def _report_unrouted_origins(df: pd.DataFrame,
         origin has one.
     '''
     #define the two missing modes this function deals with:
-    blank_origins = get_origins_with_blank_distances(df)
+    blank_origins = get_origins_with_blank_metrics(df)
     absent_origins = set(source_ids) - set(df[DISTANCE_ID_ORIG])
 
     unrouted = blank_origins | absent_origins
@@ -238,8 +238,9 @@ def _report_unrouted_origins(df: pd.DataFrame,
         lines.extend(_origin_lines(absent_origins, locations))
     if blank_origins:
         lines.append(f'{len(blank_origins)} origin(s) in {output_path} have a blank '
-                        'distance_m that ORS could not fill. Fill in the value by hand, '
-                        'or correct the underlying data (e.g. a bad centroid) and rerun:')
+                        'distance_m or duration_s that ORS could not fill. Fill in both '
+                        'values by hand, or correct the underlying data (e.g. a bad '
+                        'centroid) and rerun:')
         lines.extend(_origin_lines(blank_origins, locations))
     _log_and_print('\n'.join(lines), log_fh)
     return unrouted
@@ -252,8 +253,9 @@ def main(argv=None):
 
     Returns:
         ``0`` on success; ``1`` when any requested origin lacks a usable
-        distance — either ORS could not route it, or its row in the existing
-        output CSV has a blank ``distance_m``. Exits via ``sys.exit(main())``
+        distance or duration — either ORS could not route it, or a row for it in
+        the output CSV has a blank ``distance_m`` or ``duration_s`` that ORS could
+        not fill. Exits via ``sys.exit(main())``
         from the if __name__ block.
     '''
     args = build_arg_parser().parse_args(argv)

@@ -436,9 +436,66 @@ class TestUnroutedOriginReporting:
         written = pd.read_csv(expected_output)
         assert set(written['id_orig']) == {'block_ok', 'block_blank'}
         out = capsys.readouterr().out
-        assert 'blank distance_m' in out
+        assert 'blank distance_m or duration_s' in out
         assert 'block_blank' in out
         assert 'ORS could not fill' in out
+
+    @patch('python.scripts.generate_driving_distances_cli._assert_ors_reachable')
+    @patch('python.scripts.generate_driving_distances_cli.build_distance_matrix')
+    @patch('python.scripts.generate_driving_distances_cli.derive_origins_and_destinations')
+    @patch('python.scripts.generate_driving_distances_cli.PollingModelConfig')
+    def test_row_with_distance_but_blank_duration_fails_when_ors_cannot_fill_it(
+        self, mock_cfg_cls, mock_derive, mock_build, unused_mock_reach, tmp_path, capsys,
+    ):
+        '''A row with a hand-entered distance and a blank duration is sent to ORS again;
+        when ORS returns no route for it, the run exits non-zero and names the origin.'''
+        del unused_mock_reach
+        mock_build.return_value = pd.DataFrame(
+            columns=['id_orig', 'id_dest', 'distance_m', 'duration_s'],
+        )
+        mock_cfg_cls.load_config.return_value = MagicMock(
+            location='testing', census_year='2020',
+            config_file_path=str(tmp_path / 'cfg.yaml'),
+        )
+        mock_derive.return_value = (
+            {
+                'block_ok': [-84.0, 33.9],
+                'block_half_filled': [-84.05, 33.91],
+                'poll_x': [-84.1, 34.0],
+            },
+            ['block_ok', 'block_half_filled'],
+            ['poll_x'],
+        )
+
+        driving_dir = tmp_path / 'datasets' / 'driving' / 'testing'
+        os.makedirs(driving_dir, exist_ok=True)
+        expected_output = driving_dir / 'testing_driving_distances.csv'
+        # A person filled in the distance by hand and left the duration blank.
+        pd.DataFrame({
+            'id_orig': ['block_ok', 'block_half_filled'],
+            'id_dest': ['poll_x', 'poll_x'],
+            'distance_m': [100.0, 500.0],
+            'duration_s': [55.0, None],
+        }).to_csv(expected_output, index=False)
+
+        logdir = tmp_path / 'logs'
+        os.makedirs(logdir, exist_ok=True)
+        with patch(
+            'python.scripts.generate_driving_distances_cli.build_driving_distances_file_path',
+            return_value=str(expected_output),
+        ):
+            rc = main([
+                '--testing',
+                '-l', str(tmp_path / 'cfg.yaml'),
+                '--logdir', str(logdir),
+            ])
+
+        assert rc == 1
+        assert mock_build.call_args.kwargs['source_ids'] == ['block_half_filled']
+        out = capsys.readouterr().out
+        assert 'blank distance_m or duration_s' in out
+        assert 'block_half_filled' in out
+        assert 'block_ok' not in out
 
 
 class TestStateResolution:
