@@ -50,7 +50,7 @@ D2 is steps 2–5, D3 is step 6, and D4 is step 7.
    - ~~**#231: R handles configs with no `metric`.** In `load_config_data`, fill a
      missing `metric` from `driving`; today old DB rows with a NULL `metric` silently
      give NA distances. Also add `metric` to the single-config branch of
-     `create_descriptor_field`. Details in the 2026-11-29 comment on #231.~~ Done 2026-12-14 (#398)s
+     `create_descriptor_field`. Details in the 2026-11-29 comment on #231.~~ Done 2026-12-14 (#398).
 
    Out of scope, decided 2026-11-28: the six tracked Tarrant `.yaml` configs already
    have `metric:`. Generated `.yaml` files on disk that have no tracked template (for
