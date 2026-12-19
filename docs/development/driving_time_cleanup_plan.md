@@ -26,8 +26,11 @@ D2 is steps 2–5, D3 is step 6, and D4 is step 7.
   pandas PR (#396).
 - **Do not merge `dev` again until #234 (step 4) lands.** Before that, the merge adds a
   crash when an old 3-column driving CSV is resumed. The merge will conflict in
-  `model_data.py`, `model_data_test.py` and `driving_distance_matrix.py`. After it, a
-  small PR makes the two pandas changes that are left on this branch. Details in the
+  `model_data.py`, `model_data_test.py` and `driving_distance_matrix.py`. After the
+  merge, run `test_resume_of_legacy_file_with_no_new_routes_writes_four_columns`. It
+  shows that the four-column guarantee from #234 still holds with `concat_nonempty`.
+  After it, a small PR makes the two pandas changes that are left on this branch.
+  Details in the
   [order-of-work comment on #234](https://github.com/Voting-Rights-Code/Equitable-Polling-Locations/issues/234#issuecomment-7682813587).
 - No PRs are open against it.
 - Known test failures, both also on `dev` and tracked there, not here:
