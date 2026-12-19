@@ -325,10 +325,18 @@ def build_distance_matrix(*,
 
 
 def identify_unmatched_pairs(output_path, source_ids, dest_ids):
-    '''Load an existing driving-distance CSV, if one exists, and identify the 
-    (id_orig, id_dest) pairs from source_ids/dest_ids not yet present in it. 
-    Presence is decided by the id columns only — a row with a blank
-    distance_m still counts as present. Runs before the CLI queries ORS for the remaining pairs.
+    '''Load an existing driving-distance CSV, if one exists, and identify the
+    (id_orig, id_dest) pairs from source_ids/dest_ids not yet present in it.
+    Runs before the CLI queries ORS for the remaining pairs.
+
+    This function decides only what to send to ORS. It does not decide whether the
+    file is complete: the CLI checks that after the fetch.
+
+    A pair counts as present only when its row has both a ``distance_m`` and a
+    ``duration_s``. A row with either value blank is fetched again. A file with no
+    ``duration_s`` column (generated before duration existed) has every row
+    fetched again. If ORS still returns no route, the incomplete row is kept, and
+    the CLI reports it.
 
     Args:
         output_path: Path to a possibly-existing CSV with columns
@@ -354,9 +362,12 @@ def identify_unmatched_pairs(output_path, source_ids, dest_ids):
             columns=[DISTANCE_ID_ORIG, DISTANCE_ID_DEST, DISTANCE_DISTANCE_M, DISTANCE_DURATION_S],
         )
 
+    distance_and_duration = existing_df.reindex(columns=[DISTANCE_DISTANCE_M, DISTANCE_DURATION_S])
+    is_complete = distance_and_duration.notna().all(axis=1)
+    present_df = existing_df[is_complete]
     present = set(zip(
-        existing_df.get(DISTANCE_ID_ORIG, []),
-        existing_df.get(DISTANCE_ID_DEST, []),
+        present_df.get(DISTANCE_ID_ORIG, []),
+        present_df.get(DISTANCE_ID_DEST, []),
     ))
     all_pairs = [(s, d) for s in source_ids for d in dest_ids]
     remaining = [pair for pair in all_pairs if pair not in present]

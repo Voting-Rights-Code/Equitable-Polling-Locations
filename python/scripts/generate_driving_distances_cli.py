@@ -197,9 +197,11 @@ def _report_unrouted_origins(df: pd.DataFrame,
     Two failure shapes are distinguished: absent origins with no rows at all recorded in the df
     on file and blank origins whose rows carry a blank ``distance_m``. 
     
-    Blank origins are caused by human editing of unroutable origins that need
-    to be entered manually or have the row deleted. A guided retry-and-correct
-    procedure is planned; until then this is a manual step.
+    Blank origins come from rows that a person added or edited by hand. Resume
+    sends every incomplete row to ORS again, so a blank row left after the fetch
+    is one that ORS could not route; its value must be entered by hand, or the
+    underlying data corrected. A guided retry-and-correct procedure is planned;
+    until then this is a manual step.
     
     The absent origins are either due to an aborted run on generate_driving_distances_cli
     or the existence of unroutable origins that cannot be automatically routed. These need 
@@ -235,10 +237,9 @@ def _report_unrouted_origins(df: pd.DataFrame,
                         'pairs:')
         lines.extend(_origin_lines(absent_origins, locations))
     if blank_origins:
-        lines.append(f'{len(blank_origins)} origin(s) in the existing CSV '
-                        f'({output_path}) have a blank distance_m; fill in the value, or '
-                        'delete the row so resume re-fetches it — rerunning without a '
-                        'change will NOT fetch these pairs:')
+        lines.append(f'{len(blank_origins)} origin(s) in {output_path} have a blank '
+                        'distance_m that ORS could not fill. Fill in the value by hand, '
+                        'or correct the underlying data (e.g. a bad centroid) and rerun:')
         lines.extend(_origin_lines(blank_origins, locations))
     _log_and_print('\n'.join(lines), log_fh)
     return unrouted

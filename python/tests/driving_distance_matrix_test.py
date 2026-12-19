@@ -178,6 +178,7 @@ class TestIdentifyUnmatchedPairs:
             'id_orig': ['a', 'a'],
             'id_dest': ['x', 'y'],
             'distance_m': [100.0, 200.0],
+            'duration_s': [10.0, 20.0],
         }).to_csv(existing_csv, index=False)
 
         existing_df, remaining_pairs = identify_unmatched_pairs(
@@ -208,6 +209,7 @@ class TestIdentifyUnmatchedPairs:
             'id_orig': ['540610120004019', '540610120004019'],
             'id_dest': ['University High School', 'Triune-Halleck VFD'],
             'distance_m': [100.0, 200.0],
+            'duration_s': [10.0, 20.0],
         }).to_csv(existing_csv, index=False)
 
         existing_df, remaining_pairs = identify_unmatched_pairs(
@@ -221,6 +223,50 @@ class TestIdentifyUnmatchedPairs:
         # drop_duplicates keys match the freshly-fetched str ids.
         assert existing_df['id_orig'].dtype == object
         assert existing_df['id_orig'].iloc[0] == '540610120004019'
+
+    def test_legacy_file_with_no_duration_column_fetches_every_pair_again(self, tmp_path):
+        '''A file from before duration existed has no present pairs, so every pair is fetched.'''
+        existing_csv = tmp_path / 'legacy.csv'
+        pd.DataFrame({
+            'id_orig': ['a', 'a'],
+            'id_dest': ['x', 'y'],
+            'distance_m': [100.0, 200.0],
+        }).to_csv(existing_csv, index=False)
+
+        existing_df, remaining_pairs = identify_unmatched_pairs(
+            existing_csv,
+            source_ids=['a'],
+            dest_ids=['x', 'y'],
+        )
+        assert len(existing_df) == 2
+        assert set(remaining_pairs) == {('a', 'x'), ('a', 'y')}
+
+    @pytest.mark.parametrize(
+        'distance_m, duration_s',
+        [
+            (200.0, None),
+            (None, 20.0),
+            (None, None),
+        ],
+        ids=['blank_duration', 'blank_distance', 'both_blank'],
+    )
+    def test_row_with_any_blank_metric_is_fetched_again(self, tmp_path, distance_m, duration_s):
+        '''A row with a blank distance_m, a blank duration_s, or both is fetched again;
+        a row with both values filled is not.'''
+        existing_csv = tmp_path / 'incomplete.csv'
+        pd.DataFrame({
+            'id_orig': ['a', 'a'],
+            'id_dest': ['x', 'y'],
+            'distance_m': [100.0, distance_m],
+            'duration_s': [10.0, duration_s],
+        }).to_csv(existing_csv, index=False)
+
+        _, remaining_pairs = identify_unmatched_pairs(
+            existing_csv,
+            source_ids=['a'],
+            dest_ids=['x', 'y'],
+        )
+        assert remaining_pairs == [('a', 'y')]
 
 
 class TestEmitHelper:

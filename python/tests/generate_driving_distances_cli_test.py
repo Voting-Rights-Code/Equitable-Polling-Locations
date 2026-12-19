@@ -264,6 +264,56 @@ class TestResumeBehavior:
         assert rc == 0
         assert not mock_build.called
 
+    @patch('python.scripts.generate_driving_distances_cli._assert_ors_reachable')
+    @patch('python.scripts.generate_driving_distances_cli.build_distance_matrix')
+    @patch('python.scripts.generate_driving_distances_cli.derive_origins_and_destinations')
+    @patch('python.scripts.generate_driving_distances_cli.PollingModelConfig')
+    def test_resume_upgrades_complete_legacy_file_with_durations(
+        self, mock_cfg_cls, mock_derive, mock_build, unused_mock_reach, tmp_path,
+    ):
+        '''A complete file with no duration_s column is fetched again and rewritten with durations.'''
+        del unused_mock_reach
+        mock_cfg_cls.load_config.return_value = MagicMock(
+            location='testing', census_year='2020',
+            config_file_path=str(tmp_path / 'cfg.yaml'),
+        )
+        mock_derive.return_value = (
+            {'a': [-84.0, 33.9], 'x': [-84.1, 34.0]},
+            ['a'],
+            ['x'],
+        )
+        mock_build.return_value = pd.DataFrame({
+            'id_orig': ['a'], 'id_dest': ['x'], 'distance_m': [101.0], 'duration_s': [56.0],
+        })
+
+        driving_dir = tmp_path / 'datasets' / 'driving' / 'testing'
+        os.makedirs(driving_dir, exist_ok=True)
+        expected_output = driving_dir / 'testing_driving_distances.csv'
+        # Every requested pair is present, in the three-column format from before duration existed.
+        pd.DataFrame({
+            'id_orig': ['a'], 'id_dest': ['x'], 'distance_m': [100.0],
+        }).to_csv(expected_output, index=False)
+
+        logdir = tmp_path / 'logs'
+        os.makedirs(logdir, exist_ok=True)
+        with patch(
+            'python.scripts.generate_driving_distances_cli.build_driving_distances_file_path',
+            return_value=str(expected_output),
+        ):
+            rc = main([
+                '--testing',
+                '-l', str(tmp_path / 'cfg.yaml'),
+                '--logdir', str(logdir),
+            ])
+
+        assert rc == 0
+        build_call_kwargs = mock_build.call_args.kwargs
+        assert build_call_kwargs['source_ids'] == ['a']
+        assert build_call_kwargs['dest_ids'] == ['x']
+        written = pd.read_csv(expected_output)
+        assert list(written.columns) == ['id_orig', 'id_dest', 'distance_m', 'duration_s']
+        assert written['duration_s'].tolist() == [56.0]
+
 
 class TestUnroutedOriginReporting:
     '''_report_unrouted_origins fires correctly and the run exits non-zero, partial data kept.'''
@@ -332,12 +382,15 @@ class TestUnroutedOriginReporting:
     @patch('python.scripts.generate_driving_distances_cli.build_distance_matrix')
     @patch('python.scripts.generate_driving_distances_cli.derive_origins_and_destinations')
     @patch('python.scripts.generate_driving_distances_cli.PollingModelConfig')
-    def test_short_circuit_exits_nonzero_on_blank_distance_row(
+    def test_blank_row_is_fetched_again_and_fails_when_ors_cannot_fill_it(
         self, mock_cfg_cls, mock_derive, mock_build, unused_mock_reach, tmp_path, capsys,
     ):
-        '''A blank distance_m must fail
-        '''
+        '''A blank row is sent to ORS again; when ORS returns no route for it, the run
+        exits non-zero, names the origin, and keeps the row.'''
         del unused_mock_reach
+        mock_build.return_value = pd.DataFrame(
+            columns=['id_orig', 'id_dest', 'distance_m', 'duration_s'],
+        )
         mock_cfg_cls.load_config.return_value = MagicMock(
             location='testing', census_year='2020',
             config_file_path=str(tmp_path / 'cfg.yaml'),
@@ -355,7 +408,7 @@ class TestUnroutedOriginReporting:
         driving_dir = tmp_path / 'datasets' / 'driving' / 'testing'
         os.makedirs(driving_dir, exist_ok=True)
         expected_output = driving_dir / 'testing_driving_distances.csv'
-        # Every requested pair is present, but one row has a blank distance_m
+        # Every requested pair has a row, but one row is blank
         # (as a human patching the file might leave it).
         pd.DataFrame({
             'id_orig': ['block_ok', 'block_blank'],
@@ -377,11 +430,15 @@ class TestUnroutedOriginReporting:
             ])
 
         assert rc == 1
-        assert not mock_build.called   # no pairs remained; nothing was fetched
+        build_call_kwargs = mock_build.call_args.kwargs
+        assert build_call_kwargs['source_ids'] == ['block_blank']
+        assert build_call_kwargs['dest_ids'] == ['poll_x']
+        written = pd.read_csv(expected_output)
+        assert set(written['id_orig']) == {'block_ok', 'block_blank'}
         out = capsys.readouterr().out
         assert 'blank distance_m' in out
         assert 'block_blank' in out
-        assert 'will NOT fetch' in out
+        assert 'ORS could not fill' in out
 
 
 class TestStateResolution:
