@@ -5,18 +5,20 @@ the history; this file holds only what is still to do and what is still live.
 
 Checked against `origin` on **2026-12-12**. Re-check before acting if time has passed.
 
-**Working plan, not documentation.** Step 7 deletes it.
+**Working plan, not documentation.** Step 9 deletes it.
 
 > **Do not rebuild the dev container yet.** The container PR (#397) moves the container
 > to Python 3.12. Rebuild only when every branch you work on has merged a `dev` that
-> contains it. For this branch, that is after #234 (step 4) and the `dev` merge that
-> follows it. If VS Code offers **Rebuild Container** after a pull, decline it. To
+> contains it. For this branch, that is the `dev` merge at step 5, if #397 is in `dev`
+> by then. If VS Code offers **Rebuild Container** after a pull, decline it. To
 > rebuild, follow "Rebuilding after `.devcontainer/Dockerfile` or `environment.yml`
 > changes" in `CONTRIBUTING.md`.
 
 The Monongalia epic depends on this one: its plan
 (`docs/development/monongalia_cleanup_plan.md` on `delivery/Monongalia_County`) refers to this one as Track D: D1 is step 1 here,
-D2 is steps 2–5, D3 is step 6, and D4 is step 7.
+D2 is steps 2–7, D3 is step 8, and D4 is step 9. Steps 5 and 6 were added on
+2026-12-19; until the Monongalia plan is updated, it still uses the old numbers
+(D2 = steps 2–5, D3 = step 6, D4 = step 7).
 
 ## Where things stand
 
@@ -25,11 +27,8 @@ D2 is steps 2–5, D3 is step 6, and D4 is step 7.
 - `dev` was last merged in on 2026-12-12 (`4de36a83`). Since then `dev` has gained the
   pandas PR (#396).
 - **Do not merge `dev` again until #234 (step 4) lands.** Before that, the merge adds a
-  crash when an old 3-column driving CSV is resumed. The merge will conflict in
-  `model_data.py`, `model_data_test.py` and `driving_distance_matrix.py`. After it, a
-  small PR makes the two pandas changes that are left on this branch. Details in the
-  [order-of-work comment on #234](https://github.com/Voting-Rights-Code/Equitable-Polling-Locations/issues/234#issuecomment-7682813587).
-- No PRs are open against it.
+  crash when an old 3-column driving CSV is resumed. The merge is step 5.
+- One PR is open against it: #399, for #234 (step 4).
 - Known test failures, both also on `dev` and tracked there, not here:
   `buffered_extract_test.py` writes into the real `datasets/openrouteservice/` (#386),
   and `pylint python/` already fails on `dev` (#386).
@@ -50,7 +49,7 @@ D2 is steps 2–5, D3 is step 6, and D4 is step 7.
    - ~~**#231: R handles configs with no `metric`.** In `load_config_data`, fill a
      missing `metric` from `driving`; today old DB rows with a NULL `metric` silently
      give NA distances. Also add `metric` to the single-config branch of
-     `create_descriptor_field`. Details in the 2026-11-29 comment on #231.~~ Done 2026-12-14 (#398)s
+     `create_descriptor_field`. Details in the 2026-11-29 comment on #231.~~ Done 2026-12-14 (#398).
 
    Out of scope, decided 2026-11-28: the six tracked Tarrant `.yaml` configs already
    have `metric:`. Generated `.yaml` files on disk that have no tracked template (for
@@ -64,18 +63,40 @@ D2 is steps 2–5, D3 is step 6, and D4 is step 7.
    2026-11-30: make `get_origins_with_blank_distances` check both columns, have
    `identify_unmatched_pairs` re-fetch rows with no `duration_s`, and have
    `apply_metric` treat an all-null `duration_s` (the DB-path legacy case) as missing.
-   Write the tests first.
-5. **#307.** Rename `distance_m` to `distance` in `distance_data` and `results`, fix
+   Write the tests first. In PR #399.
+5. **Merge `dev` in.** It brings the pandas PR (#396), and the container PR (#397) if
+   that is in `dev` by then.
+   - Expect conflicts in `python/solver/model_data.py`, `python/tests/model_data_test.py`
+     and `python/utils/driving_distance_matrix.py`.
+   - Two tests from the pandas PR that use an ORS response need durations: on this
+     branch, `matrix_response_to_long_df` takes `durations` as a fourth argument, and
+     `query_matrix` returns a dictionary with the keys `distance` and `duration`.
+   - After the merge, run
+     `test_resume_of_legacy_file_with_no_new_routes_writes_four_columns`. It shows that
+     the four-column guarantee from #234 still holds with `concat_nonempty`.
+   - Details in the
+     [order-of-work comment on #234](https://github.com/Voting-Rights-Code/Equitable-Polling-Locations/issues/234#issuecomment-7682813587),
+     step 3.
+6. **Small PR for pandas 2.2**, before this branch moves to Python 3.12.
+   - In `matrix_response_to_long_df` (`python/utils/driving_distance_matrix.py`),
+     convert `duration_s` with `pd.to_numeric`, as the pandas PR does for `distance_m`.
+     Extend `test_all_null_response_gives_a_numeric_column` to check `duration_s` too.
+   - In `_log_transform_metric_columns` (`python/solver/model_data.py`), replace
+     `mask(..., inplace=True)` with the form that the pandas PR uses.
+   - Details in the
+     [first comment of 2026-12-13 on #234](https://github.com/Voting-Rights-Code/Equitable-Polling-Locations/issues/234#issuecomment-7682369211)
+     and in step 4 of the order-of-work comment.
+7. **#307.** Rename `distance_m` to `distance` in `distance_data` and `results`, fix
    `source` for driving-time runs, drop `duration_s`, `weighted_dist` and `kp_factor`
    from `results.csv`, update the R consumers, and migrate the DB. The precinct
    consumer (`flagged_optimized_distant_blocks()`) is on the Monongalia epic, not
    here; it is done there after this epic reaches it.
-6. **Rerun Monongalia on the DB path.** Generate the configs from the step 1
+8. **Rerun Monongalia on the DB path.** Generate the configs from the step 1
    template, import them with the potential locations and driving distances, and run
    `model_run_db_cli`. The July 13 results use the old `distance_m` name, so they go
-   stale at step 5. Keep the template's `limits_gap: 0.02` (decided 2026-12-06).
-7. **This epic → `dev`**, with a merge commit. Delete this file first.
-8. **Close the tickets** listed under "Tickets to close by hand".
+   stale at step 7. Keep the template's `limits_gap: 0.02` (decided 2026-12-06).
+9. **This epic → `dev`**, with a merge commit. Delete this file first.
+10. **Close the tickets** listed under "Tickets to close by hand".
 
 ## Must land
 
@@ -83,10 +104,10 @@ D2 is steps 2–5, D3 is step 6, and D4 is step 7.
 |---|---|---|
 | ~~#229~~ | ~~The deferred `.yaml_template` sweep, then the `haversine` default.~~ Done in #384 and #393. | 1, 3 |
 | ~~#392~~ | ~~A test that every tracked `.yaml_template` generates configs that load.~~ Done in #394. | 3 |
-| #231 | R handles configs with no `metric` (old DB rows give NA distances today). | 3 |
+| ~~#231~~ | ~~R handles configs with no `metric` (old DB rows give NA distances today).~~ Done in #398. | 3 |
 | ~~#336~~ | ~~Reconcile with #325's rework, and adopt the #305 fix.~~ Done in `f713e1bd`. | 2 |
 | #234 | Symmetric distance/duration check, and an upgrade path for legacy 3-column CSVs. | 4 |
-| #307 | `distance_m` holds seconds for driving-time runs. Rename and tidy `results.csv`. | 5 |
+| #307 | `distance_m` holds seconds for driving-time runs. Rename and tidy `results.csv`. | 7 |
 
 ## Related, not blocking
 
@@ -97,7 +118,7 @@ D2 is steps 2–5, D3 is step 6, and D4 is step 7.
 - #385 (Chad): move to Python 3.12. The SQLAlchemy import fix and warnings as errors
   are already on `dev` (#390).
 - #386: `buffered_extract_test.py` writes into the real data folder, and the pylint
-  backlog on `dev`. Both block the "tests and lint pass" check at step 7, on `dev` as
+  backlog on `dev`. Both block the "tests and lint pass" check at step 9, on `dev` as
   much as here.
 
 ## Tickets to close by hand
@@ -108,5 +129,6 @@ open although their work is on this epic.
 - Done on the branch, no PR: #228 (Phase 1), #230 (Phase 3).
 - Done by PR into the branch: #295 (#296), #303 (#304), #392 (#394).
 - After step 3: #231 (Phase 4; #313 did the first part).
+- After step 4: #234 (#399).
 - After everything: #227 (the epic).
 - When you are happy with it as a findings record: #294.

@@ -15,7 +15,7 @@ from python.utils.driving_distance_matrix import (
     _emit,
     _reject_negative_metric_values,
     build_distance_matrix,
-    get_origins_with_blank_distances,
+    get_origins_with_blank_metrics,
     matrix_response_to_long_df,
     identify_unmatched_pairs,
 )
@@ -30,24 +30,43 @@ SAMPLE_LOCATIONS = {
 }
 
 
-class TestGetOriginsWithBlankDistances:
-    '''Identify origins with any null driving distance.'''
+class TestGetOriginsWithBlankMetrics:
+    '''Identify origins with any null distance_m or duration_s.'''
 
-    def test_returns_origins_with_at_least_one_null(self):
+    def test_returns_origins_with_a_blank_distance(self):
         df = pd.DataFrame({
             'id_orig': ['a', 'a', 'b', 'b', 'c'],
             'id_dest': ['x', 'y', 'x', 'y', 'x'],
             'distance_m': [10.0, None, 20.0, 30.0, None],
+            'duration_s': [1.0, 2.0, 3.0, 4.0, 5.0],
         })
-        assert get_origins_with_blank_distances(df) == {'a', 'c'}
+        assert get_origins_with_blank_metrics(df) == {'a', 'c'}
+
+    def test_returns_origins_with_a_blank_duration(self):
+        df = pd.DataFrame({
+            'id_orig': ['a', 'a', 'b', 'b', 'c'],
+            'id_dest': ['x', 'y', 'x', 'y', 'x'],
+            'distance_m': [10.0, 15.0, 20.0, 30.0, 40.0],
+            'duration_s': [1.0, None, 3.0, 4.0, None],
+        })
+        assert get_origins_with_blank_metrics(df) == {'a', 'c'}
+
+    def test_returns_every_origin_when_duration_column_is_absent(self):
+        df = pd.DataFrame({
+            'id_orig': ['a', 'b'],
+            'id_dest': ['x', 'x'],
+            'distance_m': [10.0, 20.0],
+        })
+        assert get_origins_with_blank_metrics(df) == {'a', 'b'}
 
     def test_returns_empty_set_when_none_missing(self):
         df = pd.DataFrame({
             'id_orig': ['a', 'b'],
             'id_dest': ['x', 'x'],
             'distance_m': [10.0, 20.0],
+            'duration_s': [1.0, 2.0],
         })
-        assert get_origins_with_blank_distances(df) == set()
+        assert get_origins_with_blank_metrics(df) == set()
 
 
 class TestMatrixResponseToLongDf:
@@ -178,6 +197,7 @@ class TestIdentifyUnmatchedPairs:
             'id_orig': ['a', 'a'],
             'id_dest': ['x', 'y'],
             'distance_m': [100.0, 200.0],
+            'duration_s': [10.0, 20.0],
         }).to_csv(existing_csv, index=False)
 
         existing_df, remaining_pairs = identify_unmatched_pairs(
@@ -208,6 +228,7 @@ class TestIdentifyUnmatchedPairs:
             'id_orig': ['540610120004019', '540610120004019'],
             'id_dest': ['University High School', 'Triune-Halleck VFD'],
             'distance_m': [100.0, 200.0],
+            'duration_s': [10.0, 20.0],
         }).to_csv(existing_csv, index=False)
 
         existing_df, remaining_pairs = identify_unmatched_pairs(
@@ -221,6 +242,50 @@ class TestIdentifyUnmatchedPairs:
         # drop_duplicates keys match the freshly-fetched str ids.
         assert existing_df['id_orig'].dtype == object
         assert existing_df['id_orig'].iloc[0] == '540610120004019'
+
+    def test_legacy_file_with_no_duration_column_fetches_every_pair_again(self, tmp_path):
+        '''A file from before duration existed has no present pairs, so every pair is fetched.'''
+        existing_csv = tmp_path / 'legacy.csv'
+        pd.DataFrame({
+            'id_orig': ['a', 'a'],
+            'id_dest': ['x', 'y'],
+            'distance_m': [100.0, 200.0],
+        }).to_csv(existing_csv, index=False)
+
+        existing_df, remaining_pairs = identify_unmatched_pairs(
+            existing_csv,
+            source_ids=['a'],
+            dest_ids=['x', 'y'],
+        )
+        assert len(existing_df) == 2
+        assert set(remaining_pairs) == {('a', 'x'), ('a', 'y')}
+
+    @pytest.mark.parametrize(
+        'distance_m, duration_s',
+        [
+            (200.0, None),
+            (None, 20.0),
+            (None, None),
+        ],
+        ids=['blank_duration', 'blank_distance', 'both_blank'],
+    )
+    def test_row_with_any_blank_metric_is_fetched_again(self, tmp_path, distance_m, duration_s):
+        '''A row with a blank distance_m, a blank duration_s, or both is fetched again;
+        a row with both values filled is not.'''
+        existing_csv = tmp_path / 'incomplete.csv'
+        pd.DataFrame({
+            'id_orig': ['a', 'a'],
+            'id_dest': ['x', 'y'],
+            'distance_m': [100.0, distance_m],
+            'duration_s': [10.0, duration_s],
+        }).to_csv(existing_csv, index=False)
+
+        _, remaining_pairs = identify_unmatched_pairs(
+            existing_csv,
+            source_ids=['a'],
+            dest_ids=['x', 'y'],
+        )
+        assert remaining_pairs == [('a', 'y')]
 
 
 class TestEmitHelper:
@@ -415,3 +480,20 @@ class TestResumeEmptyFrameHasDuration:
         )
         assert list(existing_df.columns) == ['id_orig', 'id_dest', 'distance_m', 'duration_s']
         assert remaining == [('a', 'x')]
+
+    @pytest.mark.parametrize('missing_column', ['distance_m', 'duration_s'])
+    def test_file_without_a_metric_column_returns_it_blank(self, tmp_path, missing_column):
+        '''A file that lacks distance_m or duration_s comes back with that column, blank on every row.'''
+        existing_csv = tmp_path / 'three_columns.csv'
+        pd.DataFrame({
+            'id_orig': ['a', 'a'],
+            'id_dest': ['x', 'y'],
+            'distance_m': [100.0, 200.0],
+            'duration_s': [10.0, 20.0],
+        }).drop(columns=[missing_column]).to_csv(existing_csv, index=False)
+
+        existing_df, _ = identify_unmatched_pairs(
+            existing_csv, source_ids=['a'], dest_ids=['x', 'y'],
+        )
+        assert set(existing_df.columns) == {'id_orig', 'id_dest', 'distance_m', 'duration_s'}
+        assert existing_df[missing_column].isna().all()

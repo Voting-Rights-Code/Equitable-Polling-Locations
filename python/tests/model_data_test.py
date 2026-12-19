@@ -340,6 +340,42 @@ def test_apply_metric_raises_when_duration_missing():
     assert 'Phase 3' not in str(excinfo.value)
 
 
+@pytest.mark.parametrize(
+    'metric, source_column, other_column',
+    [
+        ('driving_time', DISTANCE_DURATION_S, DISTANCE_DISTANCE_M),
+        ('driving_distance', DISTANCE_DISTANCE_M, DISTANCE_DURATION_S),
+    ],
+)
+def test_apply_metric_raises_when_source_column_is_all_blank(metric, source_column, other_column):
+    '''A driving metric whose source column is present but blank on every row
+    raises the same error as a missing column, naming that column.'''
+    config = _driving_config(metric)
+    df = pd.DataFrame({source_column: [np.nan, np.nan], other_column: [100.0, 200.0]})
+
+    with pytest.raises(ValueError, match=source_column):
+        apply_metric(config, df)
+
+
+def test_apply_metric_raises_when_distance_missing_for_driving_distance():
+    '''driving_distance with no distance_m column raises, naming the column.'''
+    config = _driving_config('driving_distance')
+    df = pd.DataFrame({DISTANCE_DURATION_S: [42.0]})
+
+    with pytest.raises(ValueError, match=DISTANCE_DISTANCE_M):
+        apply_metric(config, df)
+
+
+def test_apply_metric_accepts_source_column_with_some_blanks():
+    '''A source column with some blank rows passes; filter_distance_data reports those rows.'''
+    config = _driving_config('driving_time')
+    df = pd.DataFrame({DISTANCE_DISTANCE_M: [100.0, 200.0], DISTANCE_DURATION_S: [42.0, np.nan]})
+
+    result = apply_metric(config, df)
+
+    assert result[DISTANCE_DISTANCE_M].tolist()[0] == 42.0
+
+
 def test_driving_time_aliases_log_transformed_duration():
     # With log_distance on, the build log-transforms duration_s; a driving_time run
     # must then optimize on log(duration), not raw seconds. This locks the

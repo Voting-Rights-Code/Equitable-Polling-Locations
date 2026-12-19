@@ -20,6 +20,7 @@ are exposed for testing and for ad-hoc reuse.
 import time
 from typing import TextIO
 
+import numpy as np
 import pandas as pd
 import requests
 
@@ -58,18 +59,22 @@ def _emit(message: str, level: int, log_fh: TextIO, verbosity: int) -> None:
         print(message)
 
 
-def get_origins_with_blank_distances(df: pd.DataFrame) -> set:
-    '''Return the set of origin ids that have any null driving distance.
+def get_origins_with_blank_metrics(df: pd.DataFrame) -> set:
+    '''Return the set of origin ids that have a null ``distance_m`` or ``duration_s`` on any row.
+
+    A frame with no ``duration_s`` column (a file generated before duration
+    existed) counts as blank in that column on every row.
 
     Args:
-        df: A DataFrame with columns ``id_orig`` and ``distance_m``.
+        df: A DataFrame with columns ``id_orig``, ``distance_m`` and ``duration_s``.
 
     Returns:
-        A set of ``id_orig`` values whose ``distance_m`` is null for at least
-        one destination.
+        A set of ``id_orig`` values whose ``distance_m`` or ``duration_s`` is null
+        for at least one destination.
     '''
-    missing_rows = df[pd.isnull(df[DISTANCE_DISTANCE_M])]
-    return set(missing_rows[DISTANCE_ID_ORIG])
+    distance_and_duration = df.reindex(columns=[DISTANCE_DISTANCE_M, DISTANCE_DURATION_S])
+    is_blank = distance_and_duration.isna().any(axis=1)
+    return set(df.loc[is_blank, DISTANCE_ID_ORIG])
 
 
 def matrix_response_to_long_df(source_names, dest_names, distances, durations) -> pd.DataFrame:
@@ -325,10 +330,21 @@ def build_distance_matrix(*,
 
 
 def identify_unmatched_pairs(output_path, source_ids, dest_ids):
-    '''Load an existing driving-distance CSV, if one exists, and identify the 
-    (id_orig, id_dest) pairs from source_ids/dest_ids not yet present in it. 
-    Presence is decided by the id columns only — a row with a blank
-    distance_m still counts as present. Runs before the CLI queries ORS for the remaining pairs.
+    '''Load an existing driving-distance CSV, if one exists, and identify the
+    (id_orig, id_dest) pairs from source_ids/dest_ids not yet present in it.
+    Runs before the CLI queries ORS for the remaining pairs.
+
+    This function decides only what to send to ORS. It does not decide whether the
+    file is complete: the CLI checks that after the fetch.
+
+    A pair counts as present only when its row has both a ``distance_m`` and a
+    ``duration_s``. A row with either value blank is fetched again. A file with no
+    ``duration_s`` column (generated before duration existed) has every row
+    fetched again. If ORS still returns no route, the incomplete row is kept, and
+    the CLI reports it.
+
+    A file that lacks the ``distance_m`` or ``duration_s`` column comes back with
+    that column added, blank on every row.
 
     Args:
         output_path: Path to a possibly-existing CSV with columns
@@ -338,7 +354,8 @@ def identify_unmatched_pairs(output_path, source_ids, dest_ids):
 
     Returns:
         A tuple ``(existing_df, remaining_pairs)`` where ``existing_df`` is the
-        loaded DataFrame (empty if the file is missing) and ``remaining_pairs``
+        loaded DataFrame, always with the four columns (empty if the file is
+        missing), and ``remaining_pairs``
         is a list of ``(id_orig, id_dest)`` tuples not yet present in the file.
     '''
     try:
@@ -354,9 +371,17 @@ def identify_unmatched_pairs(output_path, source_ids, dest_ids):
             columns=[DISTANCE_ID_ORIG, DISTANCE_ID_DEST, DISTANCE_DISTANCE_M, DISTANCE_DURATION_S],
         )
 
+    # The CLI joins this frame with the newly fetched rows and leaves out an empty
+    # table, so this frame alone must carry every column that write_output_csv selects.
+    for metric_column in (DISTANCE_DISTANCE_M, DISTANCE_DURATION_S):
+        if metric_column not in existing_df.columns:
+            existing_df[metric_column] = np.nan
+
+    is_complete = existing_df[[DISTANCE_DISTANCE_M, DISTANCE_DURATION_S]].notna().all(axis=1)
+    present_df = existing_df[is_complete]
     present = set(zip(
-        existing_df.get(DISTANCE_ID_ORIG, []),
-        existing_df.get(DISTANCE_ID_DEST, []),
+        present_df.get(DISTANCE_ID_ORIG, []),
+        present_df.get(DISTANCE_ID_DEST, []),
     ))
     all_pairs = [(s, d) for s in source_ids for d in dest_ids]
     remaining = [pair for pair in all_pairs if pair not in present]
