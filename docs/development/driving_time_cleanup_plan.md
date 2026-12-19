@@ -7,6 +7,13 @@ Checked against `origin` on **2026-12-12**. Re-check before acting if time has p
 
 **Working plan, not documentation.** Step 7 deletes it.
 
+> **Do not rebuild the dev container yet.** The container PR (#397) moves the container
+> to Python 3.12. Rebuild only when every branch you work on has merged a `dev` that
+> contains it. For this branch, that is after #234 (step 4) and the `dev` merge that
+> follows it. If VS Code offers **Rebuild Container** after a pull, decline it. To
+> rebuild, follow "Rebuilding after `.devcontainer/Dockerfile` or `environment.yml`
+> changes" in `CONTRIBUTING.md`.
+
 The Monongalia epic depends on this one: its plan
 (`docs/development/monongalia_cleanup_plan.md` on `delivery/Monongalia_County`) refers to this one as Track D: D1 is step 1 here,
 D2 is steps 2–5, D3 is step 6, and D4 is step 7.
@@ -40,10 +47,10 @@ D2 is steps 2–5, D3 is step 6, and D4 is step 7.
      2026-12-06 (#393), with the check that `driving` is a boolean. #229 is closed.
    - ~~**#392: a test that every tracked template generates configs that load.**~~ Done
      2026-12-13 (#394).
-   - **#231: R handles configs with no `metric`.** In `load_config_data`, fill a
+   - ~~**#231: R handles configs with no `metric`.** In `load_config_data`, fill a
      missing `metric` from `driving`; today old DB rows with a NULL `metric` silently
      give NA distances. Also add `metric` to the single-config branch of
-     `create_descriptor_field`. Details in the 2026-11-29 comment on #231.
+     `create_descriptor_field`. Details in the 2026-11-29 comment on #231.~~ Done 2026-12-14 (#398)s
 
    Out of scope, decided 2026-11-28: the six tracked Tarrant `.yaml` configs already
    have `metric:`. Generated `.yaml` files on disk that have no tracked template (for
