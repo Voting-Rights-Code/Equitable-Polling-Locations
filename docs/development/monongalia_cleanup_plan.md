@@ -3,15 +3,22 @@
 What's left before `delivery/Monongalia_County` goes to `dev`. Git and the PRs hold
 the history; this file holds only what is still to do and what is still live.
 
-Checked against `origin` on **2026-12-12**. Re-check before acting if time has passed.
+Checked against `origin` on **2026-12-19**. Re-check before acting if time has passed.
 
 **Working plan, not documentation.** The cleanup PR (step 6) deletes it.
+
+> **Do not rebuild the dev container yet.** The container PR (#397) moves the container
+> to Python 3.12. Rebuild only when every branch you work on has merged a `dev` that
+> contains it. For this branch, that is the interim `dev` merge before step 1. If VS
+> Code offers **Rebuild Container** after a pull, decline it. To rebuild, follow
+> "Rebuilding after `.devcontainer/Dockerfile` or `environment.yml` changes" in
+> `CONTRIBUTING.md`.
 
 ## Where things stand
 
 - The epic holds the precinct pipeline and the storage chain (#332, #341, #343, #378,
   #381).
-- It is 5 commits behind `dev`: docs (#375) and pytest warnings as errors (#390).
+- It is 4 commits behind `dev`: the pandas PR (#396).
 - No PRs are open against it.
 - It cannot produce driving-time results: see "Where the Monongalia model inputs came
   from".
@@ -22,10 +29,17 @@ Two tracks run side by side, then meet at step 1.
 
 **Track D: the driving-time epic** (`feature/driving-time-metric`)
 
+Track D maps to the order of work in `docs/development/driving_time_cleanup_plan.md`
+on that branch: D1 is its step 1, D2 is steps 2–7, D3 is step 8, and D4 is step 9.
+
 - **D1. Done 2026-12-06 (#384).** The Monongalia driving-time config template, and
   `metric:` in every tracked template.
 - **D2.** Finish the driving-time epic, including #307's solver, DB and shared R
-  changes. #229 is done (#384, #393). Left: #392, #231, #234, #307.
+  changes. Done: #229 (#384, #393), #392 (#394), #231 (#398). Left, in order:
+  1. #234, in PR #399.
+  2. Merge `dev` into the driving-time epic.
+  3. A small PR for pandas 2.2.
+  4. #307.
 - **D3.** Rerun Monongalia on the DB path, after #307. Import the configs (generated
   from the D1 template), potential locations and driving distances, then run
   `model_run_db_cli`. The July 13 results use the old `distance_m` name, so they go
@@ -43,6 +57,13 @@ Two tracks run side by side, then meet at step 1.
 **Any time:** #377, the precinct workflow docs. Its inputs table changes when #379
 lands. The workflow steps taken out of `docs/result_analysis.md` in #381 are in a
 comment on #377 (2026-12-12).
+
+**Before step 1: an interim `dev` merge.** Merge `dev` in once the container PR (#397)
+is in `dev`, before you rebuild the container. A plain merge is safe while `dev` has no
+driving-time code. Check first that
+`git grep metric origin/dev -- python/solver/model_config.py` prints nothing. Step 1's
+guard is needed only after D4. A trial merge of #397 into this epic at 230c6a31 had no
+conflicts (#397, section 4).
 
 **Then, in order**
 
