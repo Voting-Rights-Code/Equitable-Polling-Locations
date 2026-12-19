@@ -20,6 +20,7 @@ are exposed for testing and for ad-hoc reuse.
 import time
 from typing import TextIO
 
+import numpy as np
 import pandas as pd
 import requests
 
@@ -342,6 +343,9 @@ def identify_unmatched_pairs(output_path, source_ids, dest_ids):
     fetched again. If ORS still returns no route, the incomplete row is kept, and
     the CLI reports it.
 
+    A file that lacks the ``distance_m`` or ``duration_s`` column comes back with
+    that column added, blank on every row.
+
     Args:
         output_path: Path to a possibly-existing CSV with columns
             ``id_orig``, ``id_dest``, ``distance_m``, ``duration_s``.
@@ -350,7 +354,8 @@ def identify_unmatched_pairs(output_path, source_ids, dest_ids):
 
     Returns:
         A tuple ``(existing_df, remaining_pairs)`` where ``existing_df`` is the
-        loaded DataFrame (empty if the file is missing) and ``remaining_pairs``
+        loaded DataFrame, always with the four columns (empty if the file is
+        missing), and ``remaining_pairs``
         is a list of ``(id_orig, id_dest)`` tuples not yet present in the file.
     '''
     try:
@@ -366,8 +371,13 @@ def identify_unmatched_pairs(output_path, source_ids, dest_ids):
             columns=[DISTANCE_ID_ORIG, DISTANCE_ID_DEST, DISTANCE_DISTANCE_M, DISTANCE_DURATION_S],
         )
 
-    distance_and_duration = existing_df.reindex(columns=[DISTANCE_DISTANCE_M, DISTANCE_DURATION_S])
-    is_complete = distance_and_duration.notna().all(axis=1)
+    # The CLI joins this frame with the newly fetched rows and leaves out an empty
+    # table, so this frame alone must carry every column that write_output_csv selects.
+    for metric_column in (DISTANCE_DISTANCE_M, DISTANCE_DURATION_S):
+        if metric_column not in existing_df.columns:
+            existing_df[metric_column] = np.nan
+
+    is_complete = existing_df[[DISTANCE_DISTANCE_M, DISTANCE_DURATION_S]].notna().all(axis=1)
     present_df = existing_df[is_complete]
     present = set(zip(
         present_df.get(DISTANCE_ID_ORIG, []),

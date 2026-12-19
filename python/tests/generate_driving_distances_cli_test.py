@@ -314,6 +314,54 @@ class TestResumeBehavior:
         assert list(written.columns) == ['id_orig', 'id_dest', 'distance_m', 'duration_s']
         assert written['duration_s'].tolist() == [56.0]
 
+    @patch('python.scripts.generate_driving_distances_cli._assert_ors_reachable')
+    @patch('python.scripts.generate_driving_distances_cli.build_distance_matrix')
+    @patch('python.scripts.generate_driving_distances_cli.derive_origins_and_destinations')
+    @patch('python.scripts.generate_driving_distances_cli.PollingModelConfig')
+    def test_resume_of_legacy_file_with_no_new_routes_writes_four_columns(
+        self, mock_cfg_cls, mock_derive, mock_build, unused_mock_reach, tmp_path,
+    ):
+        '''A three-column file, where ORS returns no route for any pair, is rewritten
+        with all four columns and the run exits non-zero.'''
+        del unused_mock_reach
+        mock_cfg_cls.load_config.return_value = MagicMock(
+            location='testing', census_year='2020',
+            config_file_path=str(tmp_path / 'cfg.yaml'),
+        )
+        mock_derive.return_value = (
+            {'a': [-84.0, 33.9], 'x': [-84.1, 34.0], 'y': [-84.2, 34.1]},
+            ['a'],
+            ['x', 'y'],
+        )
+        mock_build.return_value = pd.DataFrame(
+            columns=['id_orig', 'id_dest', 'distance_m', 'duration_s'],
+        )
+
+        driving_dir = tmp_path / 'datasets' / 'driving' / 'testing'
+        os.makedirs(driving_dir, exist_ok=True)
+        expected_output = driving_dir / 'testing_driving_distances.csv'
+        pd.DataFrame({
+            'id_orig': ['a'], 'id_dest': ['x'], 'distance_m': [100.0],
+        }).to_csv(expected_output, index=False)
+
+        logdir = tmp_path / 'logs'
+        os.makedirs(logdir, exist_ok=True)
+        with patch(
+            'python.scripts.generate_driving_distances_cli.build_driving_distances_file_path',
+            return_value=str(expected_output),
+        ):
+            rc = main([
+                '--testing',
+                '-l', str(tmp_path / 'cfg.yaml'),
+                '--logdir', str(logdir),
+            ])
+
+        assert rc == 1
+        written = pd.read_csv(expected_output)
+        assert list(written.columns) == ['id_orig', 'id_dest', 'distance_m', 'duration_s']
+        assert written['distance_m'].tolist() == [100.0]
+        assert written['duration_s'].isna().all()
+
 
 class TestUnroutedOriginReporting:
     '''_report_unrouted_origins fires correctly and the run exits non-zero, partial data kept.'''

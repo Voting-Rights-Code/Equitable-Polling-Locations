@@ -480,3 +480,20 @@ class TestResumeEmptyFrameHasDuration:
         )
         assert list(existing_df.columns) == ['id_orig', 'id_dest', 'distance_m', 'duration_s']
         assert remaining == [('a', 'x')]
+
+    @pytest.mark.parametrize('missing_column', ['distance_m', 'duration_s'])
+    def test_file_without_a_metric_column_returns_it_blank(self, tmp_path, missing_column):
+        '''A file that lacks distance_m or duration_s comes back with that column, blank on every row.'''
+        existing_csv = tmp_path / 'three_columns.csv'
+        pd.DataFrame({
+            'id_orig': ['a', 'a'],
+            'id_dest': ['x', 'y'],
+            'distance_m': [100.0, 200.0],
+            'duration_s': [10.0, 20.0],
+        }).drop(columns=[missing_column]).to_csv(existing_csv, index=False)
+
+        existing_df, _ = identify_unmatched_pairs(
+            existing_csv, source_ids=['a'], dest_ids=['x', 'y'],
+        )
+        assert set(existing_df.columns) == {'id_orig', 'id_dest', 'distance_m', 'duration_s'}
+        assert existing_df[missing_column].isna().all()
