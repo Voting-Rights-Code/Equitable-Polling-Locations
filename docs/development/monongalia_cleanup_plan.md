@@ -74,7 +74,12 @@ conflicts (#397, section 4).
    (`1fc586e6`). A plain merge keeps that revert: a dry run on 2026-11-28 dropped
    every `metric` reference from `model_config.py` and `model_run.py`, without a
    conflict. Take `dev`'s version of the driving-time files during the merge, then
-   check that `git diff dev delivery/Monongalia_County -- python/solver/` is empty.
+   check that
+   `git diff dev delivery/Monongalia_County -- $(git show --name-only --format= 1fc586e6)`
+   is empty. That covers the 44 files that the July revert changed, not only
+   `python/solver/`: the database migration and models, utils, scripts, tests,
+   configs, docs, `Dockerfile` and `renv.lock`. If a file differs, check whether the
+   difference is Monongalia work or a lost driving-time change. (Chad, 2026-12-20.)
 2. **#307's precinct part.** `flagged_optimized_distant_blocks()`
    (`precinct_shape_functions.r`) reads the renamed column, the `distance_m / 60`
    TODO goes, and the two `optimized_distance_flagged_blocks_*` CSVs write the column
