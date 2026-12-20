@@ -19,7 +19,8 @@ Checked against `origin` on **2026-12-19**. Re-check before acting if time has p
 - The epic holds the precinct pipeline and the storage chain (#332, #341, #343, #378,
   #381).
 - It is 4 commits behind `dev`: the pandas PR (#396).
-- No PRs are open against it.
+- One PR is open against it: #400, the precinct workflow docs, as a draft. It merges
+  last; see step 7.
 - It cannot produce driving-time results: see "Where the Monongalia model inputs came
   from".
 
@@ -53,6 +54,8 @@ on that branch: D1 is its step 1, D2 is steps 2–7, D3 is step 8, and D4 is ste
   `flag_state_provided_precincts.r`; the 2A/2B PNG is uploaded by hand and its
   object path posted on #340.
 - **M3.** #340 Follow-up 2, first half: the route geojson joins the main run's upload.
+  The route-fetch script needs the column fix in `665bba75`, which is on this epic
+  and waiting for review on #400.
 
 **Last:** #377, the precinct workflow docs, is written and open as PR #400. Merge it
 last, at step 7: its guide describes work that M2, M3 and steps 3 to 6 still change.
