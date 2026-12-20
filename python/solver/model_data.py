@@ -466,7 +466,7 @@ def build_distance_data(
             axis=1,
         ) * 1000
 
-        distance_df[DISTANCE_SOURCE] = DISTANCE_SOURCE_HAVERSINE_DISTANCE
+        distance_df[DISTANCE_SOURCE] = DISTANCE_SOURCE_HAVERSINE
 
     # if log distance, modify the source and distance columns
     if log_distance:
@@ -522,7 +522,7 @@ def insert_driving_distances(
 
     combined_df = pd.merge(distance_df, driving_distances_df, on=[DISTANCE_ID_ORIG, DISTANCE_ID_DEST], how=PD_LEFT)
 
-    combined_df[DISTANCE_SOURCE] = DISTANCE_SOURCE_DRIVING_DISTANCE
+    combined_df[DISTANCE_SOURCE] = DISTANCE_SOURCE_DRIVING
     return combined_df
 
 
@@ -747,7 +747,9 @@ def apply_metric(config: PollingModelConfig, distance_df: pd.DataFrame) -> pd.Da
 
     Returns:
         The same DataFrame object, changed in place, with distance holding
-        the selected metric and no distance_m or duration_s column. 
+        the selected metric and no distance_m or duration_s column. source is 
+        replaced by distance_type, which names what distance holds
+        (e.g. 'log driving time').
 
     Raises:
         ValueError: When the config has a driving metric either distance_m or 
@@ -762,6 +764,11 @@ def apply_metric(config: PollingModelConfig, distance_df: pd.DataFrame) -> pd.Da
         METRIC_DRIVING_DISTANCE: DISTANCE_DISTANCE_M,
     }
     metric_column = column_by_metric[config.metric]
+    distance_type_by_metric = {
+        METRIC_HAVERSINE: DISTANCE_TYPE_HAVERSINE_DISTANCE,
+        METRIC_DRIVING_TIME: DISTANCE_TYPE_DRIVING_TIME,
+        METRIC_DRIVING_DISTANCE: DISTANCE_TYPE_DRIVING_DISTANCE,
+    }
 
     # guard against old data from before driving_time was implemented
     if config.metric != METRIC_HAVERSINE and (
@@ -773,9 +780,14 @@ def apply_metric(config: PollingModelConfig, distance_df: pd.DataFrame) -> pd.Da
             f'duration, or choose another metric.'
         )
 
-    # Rename the selected metric column to DISTANCE_DISTANCE and drop the other metric columns
-    distance_df.rename(columns={metric_column: DISTANCE_DISTANCE}, inplace=True)
+    # Rename the metric column to distance and source to distance_type; drop the other metric columns
+    distance_df.rename(
+        columns={metric_column: DISTANCE_DISTANCE, DISTANCE_SOURCE: DISTANCE_DISTANCE_TYPE}, inplace=True,
+    )
     distance_df.drop(columns=[DISTANCE_DISTANCE_M, DISTANCE_DURATION_S], errors='ignore', inplace=True)
+
+    log_prefix = DISTANCE_SOURCE_LOG_WITH_SPACE if config.log_distance else ''
+    distance_df[DISTANCE_DISTANCE_TYPE] = log_prefix + distance_type_by_metric[config.metric]
     return distance_df
 
 

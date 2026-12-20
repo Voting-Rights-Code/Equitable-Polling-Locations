@@ -70,8 +70,8 @@ def demographic_domain_summary(result_df: pd.DataFrame, domain: str):
 
     if domain not in [DISTANCE_ID_DEST, DISTANCE_ID_ORIG]:
         raise ValueError('domain much be in [id_dest, id_orig]')
-    #extract unique source value for later
-    source_value = result_df[DISTANCE_SOURCE].unique()
+    #extract unique distance_type value for later
+    distance_type_value = result_df[DISTANCE_DISTANCE_TYPE].unique()
     #Transform to get distance and population by demographic, destination pairs for each origin
     demographic_columns = [
         DISTANCE_TOTAL_POPULATION, DISTANCE_WHITE, DISTANCE_BLACK, DISTANCE_NATIVE, DISTANCE_ASIAN, DISTANCE_HISPANIC,
@@ -103,8 +103,8 @@ def demographic_domain_summary(result_df: pd.DataFrame, domain: str):
     #calculate the average distance
     demographic_prec[RESULT_AVG_DIST] = demographic_prec[DOMAIN_WEIGHTED_DIST] / demographic_prec[RESULT_DEMO_POP]
 
-    #add source data back in
-    demographic_prec[DISTANCE_SOURCE] = source_value[0]
+    #add distance_type back in
+    demographic_prec[DISTANCE_DISTANCE_TYPE] = distance_type_value[0]
 
     return demographic_prec
 
@@ -115,8 +115,8 @@ def demographic_summary(demographic_df: pd.DataFrame, result_df: pd.DataFrame, b
     alpha -- the data derived normalization factor
     Output: Calculate the average distances traveled by each demographic group.'''
 
-    #extract unique source value for later
-    source_value = result_df[DISTANCE_SOURCE].unique()
+    #extract unique distance_type value for later
+    distance_type_value = result_df[DISTANCE_DISTANCE_TYPE].unique()
 
     #calculate the total distance traveled by each demographic group
     demographic_dist = demographic_df[DOMAIN_WEIGHTED_DIST].groupby(RESULT_DEMOGRAPHIC).agg(PD_SUM)
@@ -161,8 +161,8 @@ def demographic_summary(demographic_df: pd.DataFrame, result_df: pd.DataFrame, b
         #merge the datasets
         result = pd.concat([result[[DOMAIN_WEIGHTED_DIST, RESULT_AVG_DIST]], demographic_ede], axis=1)
 
-        #add source data back in
-        result[DISTANCE_SOURCE] = source_value[0]
+        #add distance_type back in
+        result[DISTANCE_DISTANCE_TYPE] = distance_type_value[0]
 
     return result
 

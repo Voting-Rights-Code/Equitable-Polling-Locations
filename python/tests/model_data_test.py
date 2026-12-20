@@ -10,7 +10,8 @@ import pytest
 
 from python.solver import model_data
 from python.solver.constants import (
-    DISTANCE_DISTANCE, DISTANCE_DISTANCE_M, DISTANCE_DURATION_S, DISTANCE_ID_ORIG, DISTANCE_ID_DEST,
+    DISTANCE_DISTANCE, DISTANCE_DISTANCE_M, DISTANCE_DISTANCE_TYPE, DISTANCE_DURATION_S, DISTANCE_ID_ORIG,
+    DISTANCE_ID_DEST, DISTANCE_SOURCE,
 )
 from python.solver.model_config import PollingModelConfig
 from python.solver.model_data import _log_transform_metric_columns, apply_metric, insert_driving_distances
@@ -71,9 +72,9 @@ def test_build_distance_data_locations(testing_config_driving, location_df_with_
 def test_build_distance_data_driving_distances(testing_config_driving, location_df_with_driving):
     ''' Checks that the driving distances in location_df_driving match those in the driving distances CSV. '''
 
-    # Check that all location_df_driving sources are 'driving distance'
-    sources = location_df_with_driving['source'].unique().tolist()
-    assert sources == ['driving distance'], f'Unexpected sources found: {sources}'
+    # Check that all location_df_driving sources are 'driving'
+    sources = location_df_with_driving[DISTANCE_SOURCE].unique().tolist()
+    assert sources == ['driving'], f'Unexpected sources found: {sources}'
 
     driving_distances_df = model_data.get_csv_driving_distances(
         testing_config_driving.census_year,
@@ -313,25 +314,25 @@ def test_apply_metric_puts_the_metric_in_distance_and_drops_the_raw_columns(metr
 
 
 def test_apply_metric_keeps_the_column_position():
-    '''distance takes the place of the column that it comes from.'''
+    '''distance and distance_type take the places of the columns that they come from.'''
     config = _driving_config('driving_distance')
     df = pd.DataFrame({
-        DISTANCE_ID_ORIG: ['a'], DISTANCE_DISTANCE_M: [100.0], DISTANCE_ID_DEST: ['b'],
+        DISTANCE_ID_ORIG: ['a'], DISTANCE_DISTANCE_M: [100.0], DISTANCE_SOURCE: ['driving'], DISTANCE_ID_DEST: ['b'],
     })
 
     result = apply_metric(config, df)
 
-    assert result.columns.tolist() == [DISTANCE_ID_ORIG, DISTANCE_DISTANCE, DISTANCE_ID_DEST]
+    assert result.columns.tolist() == [DISTANCE_ID_ORIG, DISTANCE_DISTANCE, DISTANCE_DISTANCE_TYPE, DISTANCE_ID_DEST]
 
 
 def test_apply_metric_haversine_without_duration_column():
     '''A haversine frame has no duration_s column; apply_metric still works.'''
     config = _driving_config('haversine')
-    df = pd.DataFrame({DISTANCE_DISTANCE_M: [100.0]})
+    df = pd.DataFrame({DISTANCE_DISTANCE_M: [100.0], DISTANCE_SOURCE: ['haversine']})
 
     result = apply_metric(config, df)
 
-    assert result.columns.tolist() == [DISTANCE_DISTANCE]
+    assert result.columns.tolist() == [DISTANCE_DISTANCE, DISTANCE_DISTANCE_TYPE]
     assert result[DISTANCE_DISTANCE].tolist() == [100.0]
 
 
@@ -350,6 +351,31 @@ def test_apply_metric_driving_time_changes_the_frame_in_place():
 
     assert result is df
     assert df[DISTANCE_DISTANCE].tolist() == [42.0]
+
+
+@pytest.mark.parametrize(
+    'metric, log_distance, built_source, expected_distance_type',
+    [
+        ('haversine', False, 'haversine', 'haversine distance'),
+        ('haversine', True, 'log haversine', 'log haversine distance'),
+        ('driving_distance', False, 'driving', 'driving distance'),
+        ('driving_distance', True, 'log driving', 'log driving distance'),
+        ('driving_time', False, 'driving', 'driving time'),
+        ('driving_time', True, 'log driving', 'log driving time'),
+    ],
+)
+def test_apply_metric_replaces_source_with_distance_type(metric, log_distance, built_source, expected_distance_type):
+    '''distance_type names what distance holds; source, which names the data set, is gone.'''
+    config = _driving_config(metric)
+    config.log_distance = log_distance
+    df = pd.DataFrame({
+        DISTANCE_DISTANCE_M: [100.0], DISTANCE_DURATION_S: [42.0], DISTANCE_SOURCE: [built_source],
+    })
+
+    result = apply_metric(config, df)
+
+    assert result[DISTANCE_DISTANCE_TYPE].tolist() == [expected_distance_type]
+    assert DISTANCE_SOURCE not in result.columns
 
 
 def test_apply_metric_raises_when_duration_missing():
