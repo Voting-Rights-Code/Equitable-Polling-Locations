@@ -8,7 +8,7 @@ library(googleCloudStorageR)
 # ------------------------------------------------------------------------------
 # Uploads an analysis's output files to Google Cloud Storage, with a manifest
 # (analysis_manifest.yaml) recording what the run produced and what it read.
-# How to use it: docs/result_analysis.md, section "Google CloudStorage".
+# How to use it: docs/analysis_storage.md.
 #
 # The constants below say where a run lands in the bucket:
 #
@@ -53,7 +53,8 @@ CLOUD_STORAGE_ANALYSIS_NAME = NULL
 CLOUD_STORAGE_DELIVERABLE <- NULL
 
 # The allowed deliverable names, so a typo stops the run instead of making a
-# stray folder. A new one-off analysis adds its name here.
+# stray folder. A new deliverable of a one-off analysis adds its name here. A
+# single delivery, uploaded by hand, does not.
 KNOWN_DELIVERABLES <- c("distance_analysis", "flagged_precincts")
 
 # Testing only. TRUE lets a run continue when an input in git has uncommitted

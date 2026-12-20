@@ -3,7 +3,7 @@
 The default Google Cloud project used by the Voting Rights Code Group is ```equitable-polling-locations```.  To see the existing data in the Google Cloud Console, [click here](https://console.cloud.google.com/bigquery?ws=!1m4!1m3!3m2!1sequitable-polling-locations!2sequitable_polling_locations_prod).
 
 * The output from the optimization model runs can be found in the BigQuery dataset equitable_polling_locations_prod.
-* The output from the analysis of the model results can be found in Google Cloud Storage bucket ```equitable-polling-analysis``` (see [result analysis](result_analysis.md) for more details.)
+* The output from the analysis of the model results can be found in Google Cloud Storage bucket ```equitable-polling-analysis``` (see [analysis storage](analysis_storage.md) for more details.)
 
 You must have a google account with access to a Google cloud project. Access may be requested by reaching out to Voting Rights Code team members.
 
@@ -20,7 +20,7 @@ Someone with owner access to the ```equitable-polling-locations``` project can g
 
 # Writing to the database
 
-This section is about the inputs and outputs of the base model. For details about accessing the database for the analysis and writing analysis graphs to the cloud, see [result analysis](result_analysis.md).
+This section is about the inputs and outputs of the base model. For details about accessing the database for the analysis, see [result analysis](result_analysis.md#reading-from-the-database). For writing analysis graphs to the cloud, see [analysis storage](analysis_storage.md).
 
 ## Selecting which database to write to
 
