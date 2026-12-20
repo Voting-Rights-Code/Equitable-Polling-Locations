@@ -35,6 +35,7 @@ from python.utils.ors_url import directions_url_from_matrix_url, resolve_ors_url
 # route.
 RETRY_SNAP_RADIUS_METERS = 1000
 
+# A local model config, not tracked in git. Will be tracked in the DB after #379
 CONFIG_PATH = (
     "datasets/configs/Monongalia_County_WV_driving_original_configs/"
     "Monongalia_County_WV_metric_driving_time.yaml"
@@ -86,10 +87,10 @@ def select_extremal_distances(csv_path: str) -> pd.DataFrame:
     driving_distances = pd.read_csv(csv_path, dtype={"id_orig": str})
     driving_distances["id_orig"] = driving_distances["id_orig"].str.replace(r'^="|"$', "", regex=True)
     extremal_distances = driving_distances[
-        (driving_distances["duration_min"] > DURATION_THRESHOLD_MIN) & (driving_distances["total_population"] > 0)
+        (driving_distances["duration_min"] > DURATION_THRESHOLD_MIN) & (driving_distances["population"] > 0)
     ]
     return extremal_distances.sort_values("duration_min")[
-        ["id_orig", "id_dest", "duration_min", "total_population"]
+        ["id_orig", "id_dest", "duration_min", "population"]
     ]
 
 
@@ -123,7 +124,8 @@ def driving_features(row: pd.DataFrame, directions_url, locations):
                 "id_orig": row["id_orig"],
                 "id_dest": row["id_dest"],
                 "duration_min": row["duration_min"],
-                "total_population": int(row["total_population"]),
+                # the delivered geojson names this property total_population; keep it so a rerun matches
+                "total_population": int(row["population"]),
             },
         }
     return route_json
