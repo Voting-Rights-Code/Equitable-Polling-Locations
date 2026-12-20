@@ -5,7 +5,7 @@ the history; this file holds only what is still to do and what is still live.
 
 Checked against `origin` on **2026-12-19**. Re-check before acting if time has passed.
 
-**Working plan, not documentation.** The cleanup PR (step 6) deletes it.
+**Working plan, not documentation.** The precinct workflow docs PR (#400, step 7) deletes it.
 
 > **Do not rebuild the dev container yet.** The container PR (#397) moves the container
 > to Python 3.12. Rebuild only when every branch you work on has merged a `dev` that
@@ -54,9 +54,8 @@ on that branch: D1 is its step 1, D2 is steps 2–7, D3 is step 8, and D4 is ste
   object path posted on #340.
 - **M3.** #340 Follow-up 2, first half: the route geojson joins the main run's upload.
 
-**Any time:** #377, the precinct workflow docs. Its inputs table changes when #379
-lands. The workflow steps taken out of `docs/result_analysis.md` in #381 are in a
-comment on #377 (2026-12-12).
+**Last:** #377, the precinct workflow docs, is written and open as PR #400. Merge it
+last, at step 7: its guide describes work that M2, M3 and steps 3 to 6 still change.
 
 **Before step 1: an interim `dev` merge.** Merge `dev` in once the container PR (#397)
 is in `dev`, before you rebuild the container. A plain merge is safe while `dev` has no
@@ -97,11 +96,20 @@ conflicts (#397, section 4).
      (built from the mismatches by `Monongalia_reconciliation.r`, read back by
      `extract_precincts.r`). Their long-term home is #372.
    - `git rm --cached` the other outputs, including the geojson.
-   - Delete this file.
-7. **This epic → `dev`**, with a merge commit. The cleanup lands first, so the
+7. **Precinct workflow docs** (#377, PR #400), the last merge into this epic. Before
+   it merges, update `docs/one_off_analyses/precinct_analysis.md` for what has landed:
+   - "Inputs": the potential locations, driving distances and optimization results
+     come from the DB (#379, step 3). So does the model config that the route-fetch
+     script reads.
+   - "Outputs": the sentence that says the outputs are also in git (step 6).
+   - "Where the deliveries go": the flagged precincts and the route geojson upload
+     (M2, M3).
+   - "Single deliveries": the bucket path of the 2A/2B PNG (M2).
+   - Delete this file in the same PR.
+8. **This epic → `dev`**, with a merge commit. The cleanup lands first, so the
    outputs never reach `dev`'s tree. Step 1's check is what stops this merge
    deleting `metric` support from `dev`.
-8. **Close the tickets** listed under "Tickets to close by hand".
+9. **Close the tickets** listed under "Tickets to close by hand".
 
 ## Must land
 
@@ -111,7 +119,7 @@ conflicts (#397, section 4).
 | #340, Follow-up 2 | Route geojson joins the upload (M3); outputs leave git (step 6). | M3, 6 |
 | #307 | `results.csv`'s `distance_m` holds seconds for driving-time runs; #307 renames it. Core in the driving-time epic; the precinct consumer here. | D2, 2 |
 | #379 | `extract_precincts.r` reads its model inputs from the DB or CSV, and records their `model_run_id`. | 3 |
-| #377 | Document the precinct analysis workflow. | Any time |
+| #377 | Document the precinct analysis workflow. Open as PR #400; merge last. | 7 |
 
 Decided, so not on this list: the optimization run stays required (#340, 2026-11-28).
 
