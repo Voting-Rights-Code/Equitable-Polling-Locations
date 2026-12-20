@@ -657,7 +657,7 @@ class TestModelRunCliValueAssertions:
         )
 
     def test_driving_differs_from_basic(self, e2e_test_data):
-        """Driving distances should produce different distance_m values than haversine.
+        """Driving distances should produce different distance values than haversine.
 
         Args:
             e2e_test_data: Session-scoped test data dict.
@@ -670,14 +670,14 @@ class TestModelRunCliValueAssertions:
         driving_df = pd.read_csv(_result_files(sid, 'config_driving')['results'])
 
         # Align on id_orig for comparison
-        basic_merged = basic_df[['id_orig', 'distance_m']].set_index('id_orig').sort_index()
-        driving_merged = driving_df[['id_orig', 'distance_m']].set_index('id_orig').sort_index()
+        basic_merged = basic_df[['id_orig', 'distance']].set_index('id_orig').sort_index()
+        driving_merged = driving_df[['id_orig', 'distance']].set_index('id_orig').sort_index()
 
         common_ids = basic_merged.index.intersection(driving_merged.index)
         assert len(common_ids) > 0, 'No common id_orig between basic and driving results'
 
-        basic_distances = basic_merged.loc[common_ids, 'distance_m']
-        driving_distances = driving_merged.loc[common_ids, 'distance_m']
+        basic_distances = basic_merged.loc[common_ids, 'distance']
+        driving_distances = driving_merged.loc[common_ids, 'distance']
 
         assert not basic_distances.equals(driving_distances), (
             'Expected driving distances to differ from haversine distances, but they are identical'

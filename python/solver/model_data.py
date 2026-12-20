@@ -736,54 +736,46 @@ def filter_dest_type(distance_df: pd.DataFrame, year_list: list[str]):
 
 
 def apply_metric(config: PollingModelConfig, distance_df: pd.DataFrame) -> pd.DataFrame:
-    '''Alias the configured metric into the working distance_m column.
-
-    Only driving_time changes anything: the optimizer minimizes travel time by
-    reading the duration_s column through the existing distance_m column, so
-    the Kolm-Pollak math, penalties and results stay metric-agnostic. haversine
-    and driving_distance already live in distance_m and are returned unchanged.
-    The cached distance file is never mutated on disk (it holds meters in
-    distance_m and seconds in duration_s), so switching metric never
-    invalidates the cache.
+    '''Inplace, turn the cost indicated by the metric field in the config file 
+    into a distance column. (distance_m for haversine and driving_distance,
+    duration_s for driving_time). Everything after this reads the unique distance
+    column.
 
     Args:
         config: Model configuration providing the metric.
         distance_df: Loaded distance data.
 
     Returns:
-        The same DataFrame object with distance_m holding the selected metric.
-        driving_time aliases duration_s into distance_m in place; haversine and
-        driving_distance are returned unchanged. The frame is never copied, so
-        callers must not rely on the input's distance_m staying meters afterward.
+        The same DataFrame object, changed in place, with distance holding
+        the selected metric and no distance_m or duration_s column. 
 
     Raises:
-        ValueError: When a driving metric is requested and the column it reads
-            (duration_s for driving_time, distance_m for driving_distance) is
-            absent or blank on every row. A legacy driving set from before
-            duration existed has no duration_s column as a local file, and an
-            all-null duration_s column from the DB.
+        ValueError: When the config has a driving metric either distance_m or 
+            duration_s is uniformly blank or missing. This guards against old data
+            from before driving_time was implemented -- these data would have no 
+            duration_s column as a local file, and an all-null duration_s column 
+            from the DB.
     '''
-    if config.metric == METRIC_HAVERSINE:
-        # Haversine is computed from coordinates, not generated, so it has no column to check.
-        return distance_df
-
-    source_column_by_metric = {
+    column_by_metric = {
+        METRIC_HAVERSINE: DISTANCE_DISTANCE_M,
         METRIC_DRIVING_TIME: DISTANCE_DURATION_S,
         METRIC_DRIVING_DISTANCE: DISTANCE_DISTANCE_M,
     }
-    source_column = source_column_by_metric[config.metric]
-    if source_column not in distance_df.columns or distance_df[source_column].isna().all():
+    metric_column = column_by_metric[config.metric]
+
+    # guard against old data from before driving_time was implemented
+    if config.metric != METRIC_HAVERSINE and (
+        metric_column not in distance_df.columns or distance_df[metric_column].isna().all()
+    ):
         raise ValueError(
             f'The distance metric is {config.metric!r} but the associated data has no '
-            f'{source_column} values. Regenerate driving distances with distance and '
+            f'{metric_column} values. Regenerate driving distances with distance and '
             f'duration, or choose another metric.'
         )
 
-    if config.metric == METRIC_DRIVING_TIME:
-        # Alias in place: a copy of the county-scale frame (several GB)
-        # has caused out-of-memory kills.
-        # Only distance_m is rewritten; the on-disk cache is untouched.
-        distance_df[DISTANCE_DISTANCE_M] = distance_df[DISTANCE_DURATION_S]
+    # Rename the selected metric column to DISTANCE_DISTANCE and drop the other metric columns
+    distance_df.rename(columns={metric_column: DISTANCE_DISTANCE}, inplace=True)
+    distance_df.drop(columns=[DISTANCE_DISTANCE_M, DISTANCE_DURATION_S], errors='ignore', inplace=True)
     return distance_df
 
 
@@ -842,14 +834,14 @@ def filter_distance_data(config: PollingModelConfig, distance_df: pd.DataFrame, 
         raise ValueError(f'Some id_orig has multiple associated populations from {config.config_file_path}')
 
     # Raise error if any distance is missing (null).
-    invalid_mask = pd.isnull(filtered_distance_df.distance_m)
+    invalid_mask = pd.isnull(filtered_distance_df[DISTANCE_DISTANCE])
     if invalid_mask.any():
         # indicate destinations and origins lacking a valid driving distance
-        all_orig = set(filtered_distance_df.id_orig)
-        all_dest = set(filtered_distance_df.id_dest)
-        valid_df = filtered_distance_df[pd.notna(filtered_distance_df.distance_m)]
-        valid_orig = set(valid_df.id_orig)
-        valid_dest = set(valid_df.id_dest)
+        all_orig = set(filtered_distance_df[DISTANCE_ID_ORIG])
+        all_dest = set(filtered_distance_df[DISTANCE_ID_DEST])
+        valid_df = filtered_distance_df[~invalid_mask]
+        valid_orig = set(valid_df[DISTANCE_ID_ORIG])
+        valid_dest = set(valid_df[DISTANCE_ID_DEST])
         missing_origs = all_orig - valid_orig
         missing_dests = all_dest - valid_dest
         if len(missing_dests) > 0:
@@ -860,7 +852,7 @@ def filter_distance_data(config: PollingModelConfig, distance_df: pd.DataFrame, 
 
     # Create other useful columns
     filtered_distance_df[DISTANCE_WEIGHTED_DIST] = (
-        filtered_distance_df[DISTANCE_TOTAL_POPULATION] * filtered_distance_df[DISTANCE_DISTANCE_M]
+        filtered_distance_df[DISTANCE_TOTAL_POPULATION] * filtered_distance_df[DISTANCE_DISTANCE]
     )
 
     return filtered_distance_df
@@ -870,14 +862,14 @@ def alpha_min(df: pd.DataFrame) -> float:
     ''' Finds the minimal distance to polling location '''
 
     min_df = df[
-        [DISTANCE_ID_ORIG, DISTANCE_DISTANCE_M, DISTANCE_TOTAL_POPULATION]
+        [DISTANCE_ID_ORIG, DISTANCE_DISTANCE, DISTANCE_TOTAL_POPULATION]
     ].groupby(DISTANCE_ID_ORIG).agg(PD_MIN)
 
     #find the square of the min distances
-    min_df[DISTANCE_DISTANCE_SQUARED] = min_df[DISTANCE_DISTANCE_M] * min_df[DISTANCE_DISTANCE_M]
+    min_df[DISTANCE_DISTANCE_SQUARED] = min_df[DISTANCE_DISTANCE] * min_df[DISTANCE_DISTANCE]
 
     #population weighted distances
-    distance_sum = sum(min_df[DISTANCE_TOTAL_POPULATION] * min_df[DISTANCE_DISTANCE_M])
+    distance_sum = sum(min_df[DISTANCE_TOTAL_POPULATION] * min_df[DISTANCE_DISTANCE])
 
     #population weighted distance squared
     distance_sq_sum = sum(min_df[DISTANCE_TOTAL_POPULATION] * min_df[DISTANCE_DISTANCE_SQUARED])
