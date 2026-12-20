@@ -32,28 +32,17 @@ echo "=== post-create.sh starting at $(date -Iseconds) ==="
 # subsequent mounts.
 sudo mkdir -p /home/vscode/.claude \
               /home/vscode/.config/gh \
+              /home/vscode/.config/git \
               /home/vscode/.config/gcloud
 sudo touch /home/vscode/.claude/.keep \
            /home/vscode/.config/gh/.keep \
+           /home/vscode/.config/git/.keep \
            /home/vscode/.config/gcloud/.keep
 sudo chown -R vscode:vscode /home/vscode/.claude /home/vscode/.config
 
-# Persist ~/.claude.json across container rebuilds. Claude Code stores
-# machine-wide state in this top-level file (separate from the ~/.claude/
-# directory, which IS covered by the claude-state volume). Compose can't
-# mount a named volume onto a single file, so symlink ~/.claude.json to a
-# path inside the volume. Without this, every `docker rm -f` wipes the
-# state file even though the credentials in ~/.claude/.credentials.json
-# survive — which is why Claude prompts for login on every new container.
-if [ ! -L /home/vscode/.claude.json ]; then
-    # Preserve any existing real file contents (e.g. a session that
-    # pre-dates this fix) by moving into the volume before replacing with
-    # a symlink.
-    if [ -f /home/vscode/.claude.json ]; then
-        mv /home/vscode/.claude.json /home/vscode/.claude/.claude.json
-    fi
-    ln -sf /home/vscode/.claude/.claude.json /home/vscode/.claude.json
-fi
+# Claude Code's state file (.claude.json) needs no handling here. The compose
+# file sets CLAUDE_CONFIG_DIR=/home/vscode/.claude, so Claude Code keeps the
+# file inside the claude-state volume.
 
 # ---------------------------------------------------------------------------
 # git plumbing
@@ -61,8 +50,32 @@ fi
 # safe.directory handles the UID-mismatch git reports when the repo is
 # mounted from a host with a different owner. lfs install/pull happens
 # here (not at image time) because it needs the bind-mounted repo.
+# --replace-all with --fixed-value keeps exactly one line for the workspace:
+# the global git config is in the git-config volume, so a plain --add would
+# write one more identical line on every run.
 WORKSPACE="${CONTAINER_WORKSPACE_FOLDER:-/workspaces/Equitable-Polling-Locations}"
-git config --global --add safe.directory "$WORKSPACE"
+
+# The container user must be able to write in the project folder. On a Linux
+# host whose user ID is not 1000 it cannot: see "File owner on a Linux host"
+# in CONTRIBUTING.md.
+if [ ! -w "$WORKSPACE" ]; then
+    echo "ERROR: the user $(id -un) (ID $(id -u)) cannot write in $WORKSPACE."
+    echo "On a Linux host whose user ID is not 1000, build the image with your own ID."
+    echo "See \"File owner on a Linux host\" in CONTRIBUTING.md."
+    exit 1
+fi
+
+git config --global --replace-all --fixed-value safe.directory "$WORKSPACE" "$WORKSPACE"
+
+# An editor can copy the host's git settings (name, email) into ~/.gitconfig.
+# Git ignores that file, because GIT_CONFIG_GLOBAL points at the git-config
+# volume. So include it from the volume's settings. A missing file is not an
+# error. The include is added only when the volume has no name yet: added
+# after a name, it would let the host's name replace the one in the volume.
+if [ -z "$(git config --global user.name)" ] \
+    && ! git config --global --get-all include.path | grep -qxF "$HOME/.gitconfig"; then
+    git config --global --add include.path "$HOME/.gitconfig"
+fi
 git lfs install --local --force
 git lfs pull
 
@@ -96,12 +109,16 @@ fi
 # instead of the pre-installed state.
 (
     claude plugin marketplace add anthropics/claude-plugins-official \
-        && claude plugin marketplace update \
-        && claude plugin install \
-            superpowers@claude-plugins-official \
-            commit-commands@claude-plugins-official \
-            pyright-lsp@claude-plugins-official
-) || echo "WARNING: claude plugin pre-install incomplete. The plugins are still declared in .claude/settings.json, so Claude will prompt you on first use — there is no manual step required unless you want to investigate why the pre-install failed (check /tmp/post-create.log)."
+        && claude plugin marketplace update
+) || echo "WARNING: the claude-plugins-official marketplace was not registered. The plugin installs below will fail (check /tmp/post-create.log)."
+
+# One install command for each plugin: `claude plugin install` takes one
+# plugin, and it ignores any further names with no error. A failure of one
+# plugin does not stop the others.
+for plugin in superpowers commit-commands pyright-lsp; do
+    claude plugin install "${plugin}@claude-plugins-official" \
+        || echo "WARNING: the ${plugin} plugin was not installed. It is still declared in .claude/settings.json, so Claude will prompt you on first use."
+done
 
 # ---------------------------------------------------------------------------
 # R package install (slow — runs last so it does not block anything above)
