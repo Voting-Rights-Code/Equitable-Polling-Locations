@@ -188,8 +188,6 @@ The project ships with a [dev container](https://containers.dev/) config in `.de
 6. Open any file under `python/tests/` — **▶ Run Test** and **🐞 Debug Test** buttons appear inline above each test function. Test Explorer populates in the sidebar.
 7. If you commit from inside the container, check your git name and email: see "Git from inside the container" below.
 
-No manual commands required on macOS or Windows.
-
 #### Windows contributors — notes
 
 The dev container works on native Windows (Docker Desktop with WSL2 backend, which is the default) without WSL-side VS Code. A few Windows-specific details:
