@@ -35,12 +35,13 @@ on that branch: D1 is its step 1, D2 is steps 2–7, D3 is step 8, and D4 is ste
 
 - **D1. Done 2026-12-06 (#384).** The Monongalia driving-time config template, and
   `metric:` in every tracked template.
-- **D2.** Finish the driving-time epic, including #307's solver, DB and shared R
-  changes. Done: #229 (#384, #393), #392 (#394), #231 (#398). Left, in order:
+- **D2.** Finish the driving-time epic, including #307 (the column rename: solver,
+  `results` table and the R readers of results). Done: #229 (#384, #393), #392
+  (#394), #231 (#398). Left, in order:
   1. #234, in PR #399.
   2. Merge `dev` into the driving-time epic.
   3. A small PR for pandas 2.2.
-  4. #307.
+  4. #307. Work started on 2026-12-20, on a branch cut from the #234 branch.
 - **D3.** Rerun Monongalia on the DB path, after #307. Import the configs (generated
   from the D1 template), potential locations and driving distances, then run
   `model_run_db_cli`. The July 13 results use the old `distance_m` name, so they go
@@ -80,10 +81,11 @@ conflicts (#397, section 4).
    `python/solver/`: the database migration and models, utils, scripts, tests,
    configs, docs, `Dockerfile` and `renv.lock`. If a file differs, check whether the
    difference is Monongalia work or a lost driving-time change. (Chad, 2026-12-20.)
-2. **#307's precinct part.** `flagged_optimized_distant_blocks()`
-   (`precinct_shape_functions.r`) reads the renamed column, the `distance_m / 60`
-   TODO goes, and the two `optimized_distance_flagged_blocks_*` CSVs write the column
-   under its new name.
+2. **#403, the precinct part of the column rename (#307).**
+   `flagged_optimized_distant_blocks()` (`precinct_shape_functions.r`) calculates
+   `duration_min` as `distance / 60`, and the TODO goes. `distance_m` and
+   `weighted_dist` leave the two `optimized_distance_flagged_blocks_*` CSVs, because
+   the results no longer have them.
 3. **#379, DB inputs.** `extract_precincts.r` reads the D3 run from the DB and
    records its `model_run_id`. Decide whether the git copies from #378 stay (and get
    refreshed from D3 for CSV mode) or go, per #379 section C.
@@ -125,7 +127,8 @@ conflicts (#397, section 4).
 |---|---|---|
 | #340, Follow-up 3 | Flagged-precinct layers upload; 2A/2B PNG uploaded by hand, path posted on #340. | M2 |
 | #340, Follow-up 2 | Route geojson joins the upload (M3); outputs leave git (step 6). | M3, 6 |
-| #307 | `results.csv`'s `distance_m` holds seconds for driving-time runs; #307 renames it. Core in the driving-time epic; the precinct consumer here. | D2, 2 |
+| #307 | `results.csv`'s `distance_m` holds seconds for driving-time runs; #307 renames it to `distance`. In the driving-time epic. | D2 |
+| #403 | The precinct analysis reads the renamed results column. | 2 |
 | #379 | `extract_precincts.r` reads its model inputs from the DB or CSV, and records their `model_run_id`. | 3 |
 | #377 | Document the precinct analysis workflow. Open as PR #400; merge last. | 7 |
 
