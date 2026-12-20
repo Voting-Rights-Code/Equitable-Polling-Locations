@@ -285,29 +285,23 @@ def write_results_bigquery(
             print(f'\nERROR: results for config set {config_set}, config {config_name} failed to write to db.')
 
 
-def _compute_kp_alpha(df: pd.DataFrame):
-    num = sum(x * y for x, y in zip(df[DISTANCE_TOTAL_POPULATION], df[DISTANCE_DISTANCE_M]))
-    den = sum(x * y * y for x, y in zip(df[DISTANCE_TOTAL_POPULATION], df[DISTANCE_DISTANCE_M]))
+def _compute_kp_alpha(population: pd.Series, distance: pd.Series) -> float:
+    num = sum(x * y for x, y in zip(population, distance))
+    den = sum(x * y * y for x, y in zip(population, distance))
 
     return num / den
 
 
-def compute_kp_score(
-    df: pd.DataFrame, beta: float,
-    *,
-    alpha: float=None,
-    population_column_name: str=DISTANCE_TOTAL_POPULATION,
-    distance_column_name: str=DISTANCE_DISTANCE_M
-):
-    distance_df = df[[population_column_name, distance_column_name]].copy()
-    distance_df.columns = [DISTANCE_TOTAL_POPULATION, DISTANCE_DISTANCE_M]
+def compute_kp_score(df: pd.DataFrame, beta: float, *, alpha: float=None):
+    population = df[DISTANCE_TOTAL_POPULATION]
+    distance = df[DISTANCE_DISTANCE_M]
 
     if beta == 0:
-        return (df.population*df.distance_m).sum() / df.population.sum()
+        return (population * distance).sum() / population.sum()
 
-    alpha = _compute_kp_alpha(distance_df) if not alpha else alpha
+    alpha = _compute_kp_alpha(population, distance) if not alpha else alpha
     kappa = alpha * beta
-    funky_sum = sum(x * math.exp(-kappa*y) for x, y in zip(df[DISTANCE_TOTAL_POPULATION], df[DISTANCE_DISTANCE_M]))
-    tot_pop = distance_df.population.sum()
+    funky_sum = sum(x * math.exp(-kappa*y) for x, y in zip(population, distance))
+    tot_pop = population.sum()
 
     return -math.log(funky_sum / tot_pop) / kappa
