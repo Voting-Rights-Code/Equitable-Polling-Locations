@@ -16,7 +16,8 @@ Checked against `origin` on **2026-12-12**. Re-check before acting if time has p
 
 The Monongalia epic depends on this one: its plan
 (`docs/development/monongalia_cleanup_plan.md` on `delivery/Monongalia_County`) refers to this one as Track D: D1 is step 1 here,
-D2 is steps 2–5, D3 is step 6, and D4 is step 7.
+D2 is steps 2–5, D3 is step 6, and D4 is step 7. The precinct part of #307 is a
+separate ticket on the Monongalia epic (#403).
 
 ## Where things stand
 
@@ -29,7 +30,9 @@ D2 is steps 2–5, D3 is step 6, and D4 is step 7.
   `model_data.py`, `model_data_test.py` and `driving_distance_matrix.py`. After it, a
   small PR makes the two pandas changes that are left on this branch. Details in the
   [order-of-work comment on #234](https://github.com/Voting-Rights-Code/Equitable-Polling-Locations/issues/234#issuecomment-7682813587).
-- No PRs are open against it.
+- One PR is open against it: #399, for #234 (step 4).
+- Work on #307 (step 5) started early, on `feature/307-fix-source-column-semantics`,
+  cut from the #234 branch.
 - Known test failures, both also on `dev` and tracked there, not here:
   `buffered_extract_test.py` writes into the real `datasets/openrouteservice/` (#386),
   and `pylint python/` already fails on `dev` (#386).
@@ -65,15 +68,22 @@ D2 is steps 2–5, D3 is step 6, and D4 is step 7.
    `identify_unmatched_pairs` re-fetch rows with no `duration_s`, and have
    `apply_metric` treat an all-null `duration_s` (the DB-path legacy case) as missing.
    Write the tests first.
-5. **#307.** Rename `distance_m` to `distance` in `distance_data` and `results`, fix
-   `source` for driving-time runs, drop `duration_s`, `weighted_dist` and `kp_factor`
-   from `results.csv`, update the R consumers, and migrate the DB. The precinct
-   consumer (`flagged_optimized_distant_blocks()`) is on the Monongalia epic, not
-   here; it is done there after this epic reaches it.
-6. **Rerun Monongalia on the DB path.** Generate the configs from the step 1
-   template, import them with the potential locations and driving distances, and run
-   `model_run_db_cli`. The July 13 results use the old `distance_m` name, so they go
-   stale at step 5. Keep the template's `limits_gap: 0.02` (decided 2026-12-06).
+5. **#307.** The working column becomes `distance`, in `results.csv` and the `results`
+   table only. `distance_data`, the cache files and the driving files keep
+   `distance_m`. Fix `source` for driving-time runs. Drop `distance_m`, `duration_s`,
+   `weighted_dist` and `kp_factor` from `results.csv`. Update the R readers of
+   results, and migrate the `results` table. The full list is in the
+   [comment of 2026-12-20 on #307](https://github.com/Voting-Rights-Code/Equitable-Polling-Locations/issues/307#issuecomment-7889100365).
+   - Work started on 2026-12-20 on `feature/307-fix-source-column-semantics`, cut
+     from the #234 branch. Point its PR at this epic after #399 merges, and merge
+     this epic into it after the `dev` merge and the pandas PR.
+   - The precinct part (`flagged_optimized_distant_blocks()`) is #403, on the
+     Monongalia epic. It is done there after this epic reaches it.
+6. **Rerun Monongalia on the DB path.** Apply the #307 migration to the database
+   first. Generate the configs from the step 1 template, import them with the
+   potential locations and driving distances, and run `model_run_db_cli`. The July 13
+   results use the old `distance_m` name, so they go stale at step 5. Keep the
+   template's `limits_gap: 0.02` (decided 2026-12-06).
 7. **This epic → `dev`**, with a merge commit. Delete this file first.
 8. **Close the tickets** listed under "Tickets to close by hand".
 
@@ -86,7 +96,7 @@ D2 is steps 2–5, D3 is step 6, and D4 is step 7.
 | #231 | R handles configs with no `metric` (old DB rows give NA distances today). | 3 |
 | ~~#336~~ | ~~Reconcile with #325's rework, and adopt the #305 fix.~~ Done in `f713e1bd`. | 2 |
 | #234 | Symmetric distance/duration check, and an upgrade path for legacy 3-column CSVs. | 4 |
-| #307 | `distance_m` holds seconds for driving-time runs. Rename and tidy `results.csv`. | 5 |
+| #307 | `distance_m` holds seconds for driving-time runs. Rename the column in `results` only, and tidy `results.csv`. | 5 |
 
 ## Related, not blocking
 
@@ -99,6 +109,9 @@ D2 is steps 2–5, D3 is step 6, and D4 is step 7.
 - #386: `buffered_extract_test.py` writes into the real data folder, and the pylint
   backlog on `dev`. Both block the "tests and lint pass" check at step 7, on `dev` as
   much as here.
+- #402 (Chad, Icebox): some pandas code reads columns as attributes
+  (`df.distance_m`) and skips the column-name constants. #307 converts the reads
+  that it changes. #402 owns the rest, and a check that prevents new ones.
 
 ## Tickets to close by hand
 
@@ -108,5 +121,6 @@ open although their work is on this epic.
 - Done on the branch, no PR: #228 (Phase 1), #230 (Phase 3).
 - Done by PR into the branch: #295 (#296), #303 (#304), #392 (#394).
 - After step 3: #231 (Phase 4; #313 did the first part).
+- After step 5: #307.
 - After everything: #227 (the epic).
 - When you are happy with it as a findings record: #294.
