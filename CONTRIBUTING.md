@@ -186,6 +186,7 @@ The project ships with a [dev container](https://containers.dev/) config in `.de
 4. On first container creation, `postCreateCommand` installs R packages (~15-20 min, runs in the background). You can use the editor while it runs; R-dependent workflows just won't be available until it finishes. Subsequent opens are instant (packages persist in a docker volume).
 5. Recommended extensions (Python, Pylint, Debugpy) install automatically inside the container
 6. Open any file under `python/tests/` — **▶ Run Test** and **🐞 Debug Test** buttons appear inline above each test function. Test Explorer populates in the sidebar.
+7. If you commit from inside the container, check your git name and email: see "Git from inside the container" below.
 
 No manual commands required on macOS or Windows.
 
@@ -209,6 +210,20 @@ gh auth setup-git      # configures git to use gh as its credential helper
 ```
 
 `gh auth login` prints a URL and a short code; open the URL in your host browser, paste the code, approve, and come back. Your gh token is saved in the `gh-config` docker volume and persists across container rebuilds — no re-login needed unless you explicitly wipe the volume.
+
+Check that git knows your name and email:
+
+```bash
+git config user.name
+git config user.email
+```
+
+VS Code copies them from your host. If a command prints nothing (for example in Zed, or in a container that was created from the host), set them one time. They are kept in the `git-config` volume:
+
+```bash
+git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+```
 
 After `gh auth setup-git`, any clone URL (HTTPS or SSH) works for pull/push from inside the container. Alternatively, run git commands from your host terminal as usual — the project files are shared between host and container either way.
 
@@ -387,6 +402,8 @@ They must start with `equitable-polling-locations_`, for example `equitable-poll
     docker tag equitable-polling-locations-app:candidate equitable-polling-locations-app:latest
     ```
 
+    If the routing service (ORS) is running, `down` prints `Resource is still in use` for the network. That is expected. Go on to the next command.
+
 6. Create the container again.
     - **Host-created container:** steps 1 and 2 of [Host-created container](#host-created-container-the-editor-stays-on-the-host).
     - **VS Code:** open the folder and choose **Reopen in Container**.
@@ -433,7 +450,7 @@ If the output starts with `l`, the file is a link into the volume, and you have 
 docker exec -u vscode equitable-polling-locations-app-1 cp -p /home/vscode/.claude.json /home/vscode/.claude/.claude.json
 ```
 
-**File owner on a Linux host.** `.devcontainer/devcontainer.json` sets `"updateRemoteUserUID": false`, so the user `vscode` in the container keeps user ID 1000. On a Linux host where your user ID is not 1000, files that the container writes in the project folder belong to ID 1000 on the host.
+**File owner on a Linux host.** `.devcontainer/devcontainer.json` sets `"updateRemoteUserUID": false`, so the user `vscode` in the container keeps user ID 1000. On a Linux host where your user ID is not 1000, files that the container writes in the project folder belong to ID 1000 on the host. With normal folder permissions, the container user then cannot write in the project folder, and the setup script stops with a message. Build the image by hand with your own ID, before the first open: `docker compose -f .devcontainer/docker-compose.build.yml build --build-arg USER_UID=$(id -u) --build-arg USER_GID=$(id -g)`. For a later rebuild, add the same two `--build-arg` options to the `docker build` command in step 2 of the rebuild procedure. This path is not tested yet.
 
 The R packages persist in a docker volume independently of the image, so they don't reinstall on image rebuild. To force a clean R reinstall: `docker volume rm equitable-polling-locations_r-site-library`.
 

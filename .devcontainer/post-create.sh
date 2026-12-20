@@ -54,7 +54,28 @@ sudo chown -R vscode:vscode /home/vscode/.claude /home/vscode/.config
 # the global git config is in the git-config volume, so a plain --add would
 # write one more identical line on every run.
 WORKSPACE="${CONTAINER_WORKSPACE_FOLDER:-/workspaces/Equitable-Polling-Locations}"
+
+# The container user must be able to write in the project folder. On a Linux
+# host whose user ID is not 1000 it cannot: see "File owner on a Linux host"
+# in CONTRIBUTING.md.
+if [ ! -w "$WORKSPACE" ]; then
+    echo "ERROR: the user $(id -un) (ID $(id -u)) cannot write in $WORKSPACE."
+    echo "On a Linux host whose user ID is not 1000, build the image with your own ID."
+    echo "See \"File owner on a Linux host\" in CONTRIBUTING.md."
+    exit 1
+fi
+
 git config --global --replace-all --fixed-value safe.directory "$WORKSPACE" "$WORKSPACE"
+
+# An editor can copy the host's git settings (name, email) into ~/.gitconfig.
+# Git ignores that file, because GIT_CONFIG_GLOBAL points at the git-config
+# volume. So include it from the volume's settings. A missing file is not an
+# error. The include is added only when the volume has no name yet: added
+# after a name, it would let the host's name replace the one in the volume.
+if [ -z "$(git config --global user.name)" ] \
+    && ! git config --global --get-all include.path | grep -qxF "$HOME/.gitconfig"; then
+    git config --global --add include.path "$HOME/.gitconfig"
+fi
 git lfs install --local --force
 git lfs pull
 
