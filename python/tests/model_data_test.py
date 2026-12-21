@@ -357,6 +357,15 @@ def test_apply_metric_raises_when_source_column_is_all_blank(metric, source_colu
         apply_metric(config, df)
 
 
+def test_apply_metric_error_names_the_cached_file():
+    '''The error names the cached distance file of the config, as a stale one can be the cause.'''
+    config = _driving_config('driving_time')
+    df = pd.DataFrame({DISTANCE_DISTANCE_M: [100.0]})
+
+    with pytest.raises(ValueError, match='delete the cached file .*testing_driving_distances_2020.csv'):
+        apply_metric(config, df)
+
+
 def test_apply_metric_raises_when_distance_missing_for_driving_distance():
     '''driving_distance with no distance_m column raises, naming the column.'''
     config = _driving_config('driving_distance')

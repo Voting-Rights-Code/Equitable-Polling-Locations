@@ -761,7 +761,8 @@ def apply_metric(config: PollingModelConfig, distance_df: pd.DataFrame) -> pd.Da
             (duration_s for driving_time, distance_m for driving_distance) is
             absent or blank on every row. A legacy driving set from before
             duration existed has no duration_s column as a local file, and an
-            all-null duration_s column from the DB.
+            all-null duration_s column from the DB. The message names the cached
+            distance file, because a run reads it even when the source is newer.
     '''
     if config.metric == METRIC_HAVERSINE:
         # Haversine is computed from coordinates, not generated, so it has no column to check.
@@ -773,10 +774,14 @@ def apply_metric(config: PollingModelConfig, distance_df: pd.DataFrame) -> pd.Da
     }
     source_column = source_column_by_metric[config.metric]
     if source_column not in distance_df.columns or distance_df[source_column].isna().all():
+        cached_path = build_distance_file_path(
+            config.census_year, config.location, config.driving, config.log_distance,
+        )
         raise ValueError(
             f'The distance metric is {config.metric!r} but the associated data has no '
             f'{source_column} values. Regenerate driving distances with distance and '
-            f'duration, or choose another metric.'
+            f'duration, or choose another metric. If you have already regenerated them, '
+            f'delete the cached file {cached_path} and run again.'
         )
 
     if config.metric == METRIC_DRIVING_TIME:
