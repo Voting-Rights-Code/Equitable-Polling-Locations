@@ -178,7 +178,7 @@ class Query:
             The PollingModelConfig, with db_id set to the id of the row.
 
         Raises:
-            ValueError: When metric is not a known name, or does not agree with driving.
+            ValueError: When the row fails check_driving_and_metric.
         '''
 
         column_names = [column.name for column in config.__table__.columns]

@@ -16,6 +16,7 @@ from .constants import (
     CONFIG_MAP_SOURCE_DATE, CONFIG_LOCATION_SOURCE, CONFIG_YEAR, CONFIG_BAD_TYPES, CONFIG_PENALIZED_SITES,
     DATA_SOURCE_CSV,
     CONFIG_DRIVING, CONFIG_METRIC, METRIC_HAVERSINE, METRIC_DRIVING_DISTANCE, METRIC_DRIVING_TIME,
+    TIGER20_BG_CENTROID,
 )
 from python.utils.environments import Environment
 
@@ -78,18 +79,21 @@ def fill_config_defaults(config_values: dict, config_label: str) -> dict:
 
 
 def check_driving_and_metric(config_values: dict, config_label: str) -> None:
-    '''Check that driving is a boolean, that metric is a known name, and that the two agree.
+    '''Check that driving and metric are valid, and that the config agrees with them.
 
     Both ways to read a config use this check: a YAML file and a database row.
     haversine needs driving off. driving_distance and driving_time need driving on.
     A missing driving counts as False, and a missing metric counts as haversine.
+    When driving is on, bad_types must have bg_centroid, because driving distances are
+    not calculated for block-group centroids.
 
     Args:
         config_values: Config field names and their values, from fill_config_defaults.
         config_label: Names the config at the start of each error message.
 
     Raises:
-        ValueError: When a value is not valid, or when driving and metric do not agree.
+        ValueError: When a value is not valid, when driving and metric do not agree, or
+            when a driving config allows block-group centroids.
     '''
     metric_value = config_values.get(CONFIG_METRIC, METRIC_HAVERSINE)
     valid_metrics = (METRIC_HAVERSINE, METRIC_DRIVING_DISTANCE, METRIC_DRIVING_TIME)
@@ -109,6 +113,12 @@ def check_driving_and_metric(config_values: dict, config_label: str) -> None:
             f'driving={driving_enabled} but {CONFIG_METRIC}={metric_value!r}. '
             f'Use {METRIC_HAVERSINE!r} with driving: False, or '
             f'{METRIC_DRIVING_DISTANCE!r}/{METRIC_DRIVING_TIME!r} with driving: True.'
+        )
+
+    if driving_enabled and TIGER20_BG_CENTROID not in (config_values.get(CONFIG_BAD_TYPES) or []):
+        raise ValueError(
+            f'{config_label} has {CONFIG_DRIVING}=True, so {CONFIG_BAD_TYPES} must include '
+            f'{TIGER20_BG_CENTROID!r}: driving distances are not calculated for block-group centroids.'
         )
 
 

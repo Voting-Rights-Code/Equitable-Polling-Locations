@@ -179,7 +179,7 @@ Four fields get their default when they are missing or empty: `driving`, `log_di
 | location | str | Yes | — | Geographic location for the model. Must be of the form `<Location>_County_<ST>` or `Contained_in_<Location>_City_of_<ST>` to match census encoding. |
 | census_year | str | Yes | `2020` | The census year that maps and demographic data are pulled from. |
 | year | list[str] | Yes | — | Array of years of historical polling data relevant to this model (e.g., `['2020', '2022']`). Must not be empty. |
-| bad_types | list[str] | No | `[]` | Location types to exclude from consideration. Values must match `Location type` entries in the `*_potential_locations.csv` file. |
+| bad_types | list[str] | No | `[]` | Location types to exclude from consideration. Values must match `Location type` entries in the `*_potential_locations.csv` file, or be `bg_centroid` (block-group centroids). Must include `bg_centroid` when `driving` is `true`, because driving distances are not calculated for centroids. |
 | beta | float | Yes | — | Kolm-Pollak inequality aversion parameter. Range: `[-2, 0]`. `0` = indifference (uses mean distance). `-1` is a typical value. More negative values weight equity more heavily. |
 | time_limit | int | Yes | — | Maximum solver runtime in seconds. |
 | limits_gap | float | Yes | `0.02` | The acceptable optimality gap for the solver. Smaller values give more precise solutions but take longer. |

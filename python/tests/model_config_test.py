@@ -123,3 +123,19 @@ def test_metric_accepts_driving_time(tmp_path):
     config_path = _write_config(tmp_path, overrides={'driving': True, 'metric': 'driving_time'})
     config = PollingModelConfig.load_config(config_path)
     assert config.metric == 'driving_time'
+
+
+@pytest.mark.parametrize('metric', ['driving_distance', 'driving_time'])
+@pytest.mark.parametrize('bad_types', [None, [], ['Elec Day School - Potential']])
+def test_driving_config_that_allows_centroids_fails(tmp_path, metric, bad_types):
+    '''A driving config fails when bad_types does not have bg_centroid.'''
+    config_path = _write_config(tmp_path, overrides={'driving': True, 'metric': metric, 'bad_types': bad_types})
+    with pytest.raises(ValueError, match='bad_types must include'):
+        PollingModelConfig.load_config(config_path)
+
+
+def test_haversine_config_can_allow_centroids(tmp_path):
+    '''A haversine config loads when bad_types does not have bg_centroid.'''
+    config_path = _write_config(tmp_path, overrides={'driving': False, 'metric': 'haversine', 'bad_types': []})
+    config = PollingModelConfig.load_config(config_path)
+    assert 'bg_centroid' not in config.bad_types
