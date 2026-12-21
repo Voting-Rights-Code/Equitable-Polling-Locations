@@ -3,16 +3,14 @@
 What's left before `feature/driving-time-metric` goes to `dev`. Git and the PRs hold
 the history; this file holds only what is still to do and what is still live.
 
-Checked against `origin` on **2026-12-12**. Re-check before acting if time has passed.
+Checked against `origin` on **2026-12-21**. Re-check before acting if time has passed.
 
 **Working plan, not documentation.** Step 9 deletes it.
 
-> **Do not rebuild the dev container yet.** The container PR (#397) moves the container
-> to Python 3.12. Rebuild only when every branch you work on has merged a `dev` that
-> contains it. For this branch, that is the `dev` merge at step 5, if #397 is in `dev`
-> by then. If VS Code offers **Rebuild Container** after a pull, decline it. To
-> rebuild, follow "Rebuilding after `.devcontainer/Dockerfile` or `environment.yml`
-> changes" in `CONTRIBUTING.md`.
+> **Do not rebuild the dev container yet.** The container PR (#397), in `dev` since
+> 2026-12-20, moves the container to Python 3.12. The rebuild has its own step, between
+> steps 6 and 7. Until then, if VS Code offers **Rebuild Container** after a pull,
+> decline it. The current container still runs the tests after the `dev` merge.
 
 The Monongalia epic depends on this one: its plan
 (`docs/development/monongalia_cleanup_plan.md` on `delivery/Monongalia_County`) refers to this one as Track D: D1 is step 1 here,
@@ -24,7 +22,7 @@ separate ticket on the Monongalia epic (#403).
 - The epic holds Phases 1–4 of driving time (#228–#231) and three fixes merged by PR
   (#296, #304, #315).
 - `dev` was last merged in on 2026-12-12 (`4de36a83`). Since then `dev` has gained the
-  pandas PR (#396).
+  pandas PR (#396) and the container PR (#397).
 - **Do not merge `dev` again until #234 (step 4) lands.** Before that, the merge adds a
   crash when an old 3-column driving CSV is resumed. The merge is step 5.
 - One PR is open against it: #399, for #234 (step 4).
@@ -41,10 +39,11 @@ separate ticket on the Monongalia epic (#403).
    deleted. Left: remove its row from the branch audit (`chore/branch-audit`), which
    still says it holds the only copy of the template.
 2. ~~**Merge `dev` in, and do #336 as part of it.**~~ Done 2026-11-30 (`f713e1bd`).
-3. **Finish #229 and its follow-ups.**
+3. ~~**Finish #229 and its follow-ups.**~~
    - ~~**The template sweep, in #384.**~~ Done 2026-12-06.
    - ~~**`metric` defaults to `haversine`, in a separate PR after #384.**~~ Done
      2026-12-06 (#393), with the check that `driving` is a boolean. #229 is closed.
+     #399 changes the default: a missing `metric` follows `driving` (step 4).
    - ~~**#392: a test that every tracked template generates configs that load.**~~ Done
      2026-12-13 (#394).
    - ~~**#231: R handles configs with no `metric`.** In `load_config_data`, fill a
@@ -54,21 +53,19 @@ separate ticket on the Monongalia epic (#403).
 
    Out of scope, decided 2026-11-28: the six tracked Tarrant `.yaml` configs already
    have `metric:`. Generated `.yaml` files on disk that have no tracked template (for
-   example City of Madison) load as `haversine` once the default lands; a driving one
-   still needs `metric:` added by hand, or regenerating from a template.
-4. **#234: make the generator check `distance_m` and `duration_s` the same way, and
-   give legacy 3-column driving CSVs an upgrade path.** The `KeyError` is still
-   there after step 2: `write_output_csv` always selects `duration_s`, so a complete
-   3-column CSV hits it. The fix is
-   wider than hardening `write_output_csv`. See the two comments on #234 from
-   2026-11-30: make `get_origins_with_blank_distances` check both columns, have
-   `identify_unmatched_pairs` re-fetch rows with no `duration_s`, and have
-   `apply_metric` treat an all-null `duration_s` (the DB-path legacy case) as missing.
-   Write the tests first. In PR #399.
-5. **Merge `dev` in.** It brings the pandas PR (#396), and the container PR (#397) if
-   that is in `dev` by then.
-   - Expect conflicts in `python/solver/model_data.py`, `python/tests/model_data_test.py`
-     and `python/utils/driving_distance_matrix.py`.
+   example City of Madison) need no edit after #399.
+4. **#234: upgrade old driving files, and treat `distance_m` and `duration_s` the same
+   way.** In PR #399, which has the details. These decisions affect later work:
+   - A row with a blank `distance_m` or `duration_s` is sent to ORS again. This replaces
+     the 2026-11-30 comment on #234, which kept blank `distance_m` rows.
+   - The generator checks only the pairs that it requested. It keeps other rows.
+   - YAML files and database configs get the same defaults and checks. A missing
+     `metric` is `driving_distance` when `driving` is true, otherwise `haversine`.
+   - A driving config must list `bg_centroid` in `bad_types`.
+5. **Merge `dev` in.** It brings the pandas PR (#396) and the container PR (#397).
+   - Expect conflicts in five files (test merge of 2026-12-21): `model_data.py`,
+     `driving_distance_matrix.py`, `generate_driving_distances_cli.py`,
+     `model_data_test.py` and `driving_distance_matrix_test.py`.
    - Two tests from the pandas PR that use an ORS response need durations: on this
      branch, `matrix_response_to_long_df` takes `durations` as a fourth argument, and
      `query_matrix` returns a dictionary with the keys `distance` and `duration`.
@@ -87,6 +84,18 @@ separate ticket on the Monongalia epic (#403).
    - Details in the
      [first comment of 2026-12-13 on #234](https://github.com/Voting-Rights-Code/Equitable-Polling-Locations/issues/234#issuecomment-7682369211)
      and in step 4 of the order-of-work comment.
+
+   **Then: rebuild the dev container**, after step 6 and before the rest of step 7. All
+   checkouts on a machine share one image, so first check that:
+   - `delivery/Monongalia_County` has done its interim `dev` merge (see its plan);
+   - the #307 branch has merged this epic, with steps 5 and 6 in it.
+
+   Build the image from this epic, not from `dev` or the Monongalia epic: only this
+   Dockerfile has `gdal-bin` and `pandoc`. Follow "Rebuilding after
+   `.devcontainer/Dockerfile` or `environment.yml` changes" in `CONTRIBUTING.md`. Its
+   steps 1 to 3 test the new image and leave the current container in place, so they can
+   also test step 6 before it merges. Afterwards, remove the note at the top of this file.
+
 7. **#307.** The working column becomes `distance`, in `results.csv` and the `results`
    table only. `distance_data`, the cache files and the driving files keep
    `distance_m`. Fix `source` for driving-time runs. Drop `distance_m`, `duration_s`,
@@ -95,7 +104,8 @@ separate ticket on the Monongalia epic (#403).
    [comment of 2026-12-20 on #307](https://github.com/Voting-Rights-Code/Equitable-Polling-Locations/issues/307#issuecomment-7889100365).
    - Work started on 2026-12-20 on `feature/307-fix-source-column-semantics`, cut
      from the #234 branch. Point its PR at this epic after #399 merges, and merge
-     this epic into it after steps 5 and 6.
+     this epic into it after steps 5 and 6. Expect a conflict in
+     `python/solver/model_data.py`: both branches change `apply_metric`.
    - The precinct part (`flagged_optimized_distant_blocks()`) is #403, on the
      Monongalia epic. It is done there after this epic reaches it.
 8. **Rerun Monongalia on the DB path.** Apply the #307 migration to the database
@@ -128,6 +138,8 @@ separate ticket on the Monongalia epic (#403).
 - #386: `buffered_extract_test.py` writes into the real data folder, and the pylint
   backlog on `dev`. Both block the "tests and lint pass" check at step 9, on `dev` as
   much as here.
+- #405: a model run uses an old cached distance file with no warning. Open question
+  there: must it be fixed before step 9?
 - #402 (Chad, Icebox): some pandas code reads columns as attributes
   (`df.distance_m`) and skips the column-name constants. #307 converts the reads
   that it changes. #402 owns the rest, and a check that prevents new ones.
