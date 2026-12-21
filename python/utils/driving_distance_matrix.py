@@ -371,10 +371,8 @@ def identify_unmatched_pairs(output_path, source_ids, dest_ids):
             columns=[DISTANCE_ID_ORIG, DISTANCE_ID_DEST, DISTANCE_DISTANCE_M, DISTANCE_DURATION_S],
         )
 
-    # write_output_csv selects both columns. The CLI joins this frame with the newly
-    # fetched rows, and pd.concat keeps the columns of an empty table. The next merge of
-    # dev brings concat_nonempty (#396), which leaves an empty table out. This frame alone
-    # must then carry every column.
+    # write_output_csv selects both columns, so this frame must have them even when ORS
+    # returns no new rows to join to it.
     for metric_column in (DISTANCE_DISTANCE_M, DISTANCE_DURATION_S):
         if metric_column not in existing_df.columns:
             existing_df[metric_column] = np.nan
