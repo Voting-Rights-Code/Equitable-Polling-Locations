@@ -84,8 +84,8 @@ def check_driving_and_metric(config_values: dict, config_label: str) -> None:
     Both ways to read a config use this check: a YAML file and a database row.
     haversine needs driving off. driving_distance and driving_time need driving on.
     A missing driving counts as False, and a missing metric counts as haversine.
-    When driving is on, bad_types must have bg_centroid, because driving distances are
-    not calculated for block-group centroids.
+    When driving is on, bad_types must have bg_centroid, because the driving-distance
+    generator does not route block-group centroids.
 
     Args:
         config_values: Config field names and their values, from fill_config_defaults.
@@ -118,7 +118,7 @@ def check_driving_and_metric(config_values: dict, config_label: str) -> None:
     if driving_enabled and TIGER20_BG_CENTROID not in (config_values.get(CONFIG_BAD_TYPES) or []):
         raise ValueError(
             f'{config_label} has {CONFIG_DRIVING}=True, so {CONFIG_BAD_TYPES} must include '
-            f'{TIGER20_BG_CENTROID!r}: driving distances are not calculated for block-group centroids.'
+            f'{TIGER20_BG_CENTROID!r}: the driving-distance generator does not route block-group centroids.'
         )
 
 

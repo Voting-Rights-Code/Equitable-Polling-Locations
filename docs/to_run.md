@@ -141,7 +141,9 @@ Every populated census block needs a real driving distance and driving time for 
 
 ### Block-group centroids are not routed
 
-The CLI does not calculate driving distances to block-group centroids, because there are too many. So a config with `driving: true` must list `bg_centroid` in `bad_types`. Without it, the config stops with an error when it is loaded, from a YAML file or from the database.
+The CLI does not route block-group centroids, because there are too many. So a config with `driving: true` must list `bg_centroid` in `bad_types`. Without it, the config stops with an error when it is loaded, from a YAML file or from the database.
+
+Some delivered configs do not follow this rule. Examples are the Madison "potential" driving sets, which allow centroids, and the two DeKalb "penalize_bg" driving sets, which penalize them. Their driving distances were calculated outside this repository, and they included centroids. These configs no longer load. Their results stay in the database. To route centroids again would be a new feature.
 
 ### Driving files made before durations were added
 

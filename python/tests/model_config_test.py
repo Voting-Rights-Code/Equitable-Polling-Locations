@@ -130,7 +130,7 @@ def test_metric_accepts_driving_time(tmp_path):
 def test_driving_config_that_allows_centroids_fails(tmp_path, metric, bad_types):
     '''A driving config fails when bad_types does not have bg_centroid.'''
     config_path = _write_config(tmp_path, overrides={'driving': True, 'metric': metric, 'bad_types': bad_types})
-    with pytest.raises(ValueError, match='bad_types must include'):
+    with pytest.raises(ValueError, match='bad_types must include.*generator does not route block-group centroids'):
         PollingModelConfig.load_config(config_path)
 
 
