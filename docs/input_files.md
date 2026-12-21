@@ -190,14 +190,14 @@ Four fields get their default when they are missing or empty: `driving`, `log_di
 | max_min_mult | float | Yes | — | Multiplicative factor for the max-min distance constraint. Should be `>= 1`. Smaller values reduce compute time. |
 | capacity | float | Yes | — | Multiplicative factor for the capacity constraint. Should be `>= 1`. If not paired with `fixed_capacity_site_number`, capacity varies with the number of precincts. |
 | fixed_capacity_site_number | int | No | `null` | If set, holds per-location capacity constant at this number of people, rather than varying with the number of open precincts. |
-| driving | bool | No | `false` | If `true`, use driving distances (requires driving distance data to be available). If `false`, use haversine (straight-line) distances. See `metric`. |
+| driving | bool | No | `false` | If `true`, use driving distances (requires driving distance data to be available). If `false`, use haversine (straight-line) distances. When `true`, `bad_types` must include `bg_centroid`. See `metric`. |
 | metric | str | No | `driving_distance` if `driving` is `true`, otherwise `haversine` | Choice between `haversine`, `driving_distance` and `driving_time`. A consistency check enforces that `driving` is false if and only if the metric is haversine. |
 | log_distance | bool | No | `false` | If `true`, the optimization uses the natural log of distances instead of raw distances. |
 
 
 ## OPTIONAL: Driving Distances CSV
 
-Driving distance data is only required when the config parameter `driving` is set to `True`. These distances must be calculated externally (e.g., using Open Street Map routing data).
+Driving distance data is only required when the config parameter `driving` is set to `True`. The `generate_driving_distances_cli` script calculates these distances; see "Generating driving distances" in [to_run.md](to_run.md).
 
 **File path:** `datasets/driving/<Location>/<Location>_driving_distances.csv`
 **Example:** `datasets/driving/Gwinnett_County_GA/Gwinnett_County_GA_driving_distances.csv`
@@ -208,9 +208,10 @@ If running the model from the database, use `python run.py db_import_driving_dis
 
 | Column Name | Type | Required | Description |
 |-------------|------|----------|-------------|
-| id_orig | STRING | Yes | Census block group GEOID. Must match the `GEOID20` values (without the `1000000US` prefix) from the TIGER shapefile `datasets/census/tiger/<County_ST>/tl_<YYYY>_<FIPS>_tabblock<YY>.shp`. Example: `131510703153004`. |
+| id_orig | STRING | Yes | Census block GEOID. Must match the `GEOID20` values (without the `1000000US` prefix) from the TIGER shapefile `datasets/census/tiger/<County_ST>/tl_<YYYY>_<FIPS>_tabblock<YY>.shp`. Example: `131510703153004`. |
 | id_dest | STRING | Yes | Name of the polling/potential location. Must match a `Location` value from `datasets/polling/<County_ST>/<County_ST>_potential_locations.csv`. Example: `Bethesda Senior Center`. |
 | distance_m | FLOAT | Yes | Driving distance in meters from `id_orig` to `id_dest`. Example: `10040.72`. |
+| duration_s | FLOAT | For `driving_time` | Driving time in seconds from `id_orig` to `id_dest`. A file made before this column existed does not have it; see "Driving files made before durations were added" in [to_run.md](to_run.md). |
 
 **Note:** When imported to the database, a `source` column is automatically added with the value `driving distance`. This column does not need to be in the CSV file.
 

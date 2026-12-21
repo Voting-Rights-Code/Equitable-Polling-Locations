@@ -312,6 +312,8 @@ class TestResumeBehavior:
         assert build_call_kwargs['dest_ids'] == ['x']
         written = pd.read_csv(expected_output)
         assert list(written.columns) == ['id_orig', 'id_dest', 'distance_m', 'duration_s']
+        # The value from ORS replaces the old distance of 100.0.
+        assert written['distance_m'].tolist() == [101.0]
         assert written['duration_s'].tolist() == [56.0]
 
     @patch('python.scripts.generate_driving_distances_cli._assert_ors_reachable')

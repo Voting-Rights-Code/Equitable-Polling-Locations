@@ -6,7 +6,7 @@ Demographic population fields in this dataset are sourced from the U.S. Census B
 - **Race data:** Table P3 (Race for the Population 18 Years and Over)
 - **Ethnicity data:** Table P4 (Hispanic or Latino Origin by Race for the Population 18 Years and Over)
 
-All population counts represent the voting-age population (18+) at the census block group level.
+All population counts represent the voting-age population (18+) at the census block level.
 
 ---
 
@@ -34,7 +34,7 @@ Stores the configuration parameters used to generate optimization model output. 
 | max_min_mult | FLOAT | NULLABLE | Multiplicative factor for the maximum-minimum distance constraint. Should be >= 1. Default: 1.0. |
 | capacity | FLOAT | NULLABLE | Multiplicative factor for the capacity constraint. Should be >= 1. Default: 1.0. If not paired with `fixed_capacity_site_number`, capacity varies with the number of precincts. |
 | driving | BOOLEAN | NULLABLE | If true, use driving distances (requires driving distance data). If false, use haversine (straight-line) distances. |
-| metric | STRING(256) | NULLABLE | The travel metric to optimize on: `haversine`, `driving_distance` or `driving_time`. Null for configs imported before this column existed. |
+| metric | STRING(256) | NULLABLE | The travel metric to optimize on: `haversine`, `driving_distance` or `driving_time`. Null for configs imported before this column existed; a model run then uses `driving_distance` if `driving` is true, otherwise `haversine`. |
 | fixed_capacity_site_number | INTEGER | NULLABLE | If set, holds the per-location capacity constant at this number of people, rather than varying with the number of open precincts. |
 | log_distance | BOOLEAN | NULLABLE | If true, the optimization uses the natural log of distances instead of raw distances. |
 | census_year | STRING(4) | NULLABLE | The census year for the distance source data. Default: `2020`. |
@@ -87,13 +87,13 @@ Metadata for each import batch of potential locations data.
 
 ### driving_distances
 
-Pairwise driving distances between census block group centroids and polling/potential locations. Optional — only needed when configs use `driving = true`.
+Pairwise driving distances between census block centroids and polling/potential locations. Optional — only needed when configs use `driving = true`.
 
 | Column | Type | Mode | Description |
 |--------|------|------|-------------|
 | id | STRING(36) | REQUIRED | Primary key. UUID generated at creation. |
 | driving_distance_set_id | STRING(36) | REQUIRED | Foreign key to `driving_distance_sets.id`. The import set this record belongs to. |
-| id_orig | STRING(256) | REQUIRED | Origin identifier — the census block group GEOID. |
+| id_orig | STRING(256) | REQUIRED | Origin identifier — the census block GEOID. |
 | id_dest | STRING(256) | REQUIRED | Destination identifier — the polling/potential location. |
 | distance_m | FLOAT | REQUIRED | Driving distance in meters from origin to destination. |
 | source | STRING(256) | REQUIRED | Source of the driving distance data (e.g., `driving distance`). |
@@ -122,17 +122,17 @@ The intermediate distance dataset used directly by the optimizer. Each row repre
 |--------|------|------|-------------|
 | id | STRING(36) | REQUIRED | Primary key. UUID generated at creation. |
 | distance_data_set_id | STRING(36) | REQUIRED | Foreign key to `distance_data_sets.id`. The import set this record belongs to. |
-| id_orig | STRING(256) | REQUIRED | Origin identifier — the census block group GEOID. |
+| id_orig | STRING(256) | REQUIRED | Origin identifier — the census block GEOID. |
 | id_dest | STRING(256) | REQUIRED | Destination identifier — the polling/potential location. |
 | distance_m | FLOAT | NULLABLE | Distance in meters from origin to destination. May be haversine or driving distance, and may be log-transformed, depending on the parent `distance_data_sets` record's `driving` and `log_distance` flags. |
 | address | STRING(256) | REQUIRED | Street address of the destination polling/potential location. |
 | dest_lat | FLOAT | REQUIRED | Latitude of the destination. |
 | dest_lon | FLOAT | REQUIRED | Longitude of the destination. |
-| orig_lat | FLOAT | REQUIRED | Latitude of the origin (census block group centroid). |
-| orig_lon | FLOAT | REQUIRED | Longitude of the origin (census block group centroid). |
+| orig_lat | FLOAT | REQUIRED | Latitude of the origin (census block centroid). |
+| orig_lon | FLOAT | REQUIRED | Longitude of the origin (census block centroid). |
 | location_type | STRING(256) | REQUIRED | Classification of the destination site (e.g., `Polling`, `Potential Church`). |
 | dest_type | STRING(256) | REQUIRED | Whether the destination is an existing `polling` location or a `potential` candidate. |
-| population | INTEGER | REQUIRED | Total voting-age population (18+) of the origin census block group. Census table P3_001N. |
+| population | INTEGER | REQUIRED | Total voting-age population (18+) of the origin census block. Census table P3_001N. |
 | hispanic | INTEGER | REQUIRED | Hispanic or Latino voting-age population. Census table P4_002N. |
 | non_hispanic | INTEGER | REQUIRED | Not Hispanic or Latino voting-age population. Census table P4_003N. |
 | white | INTEGER | REQUIRED | White alone voting-age population. Census table P3_003N. |
@@ -171,7 +171,7 @@ The matched origin–destination pairs from the optimization model output. Each 
 |--------|------|------|-------------|
 | id | STRING(36) | REQUIRED | Primary key. UUID generated at creation. |
 | model_run_id | STRING(36) | REQUIRED | Foreign key to `model_runs.id`. The model run that produced this result. |
-| id_orig | STRING(256) | NULLABLE | Origin census block group GEOID. |
+| id_orig | STRING(256) | NULLABLE | Origin census block GEOID. |
 | id_dest | STRING(256) | NULLABLE | Destination polling location identifier. |
 | distance_m | FLOAT | NULLABLE | Distance in meters from origin to assigned destination. If `log_distance` was true in the config, this is the exponentiated (original-scale) distance. |
 | haversine_m | FLOAT | NULLABLE | Haversine (straight-line) distance in meters, when available. |
@@ -179,8 +179,8 @@ The matched origin–destination pairs from the optimization model output. Each 
 | address | STRING(256) | NULLABLE | Street address of the assigned polling location. |
 | dest_lat | FLOAT | NULLABLE | Latitude of the destination. |
 | dest_lon | FLOAT | NULLABLE | Longitude of the destination. |
-| orig_lat | FLOAT | NULLABLE | Latitude of the origin (census block group centroid). |
-| orig_lon | FLOAT | NULLABLE | Longitude of the origin (census block group centroid). |
+| orig_lat | FLOAT | NULLABLE | Latitude of the origin (census block centroid). |
+| orig_lon | FLOAT | NULLABLE | Longitude of the origin (census block centroid). |
 | location_type | STRING(256) | NULLABLE | Classification of the destination site. |
 | dest_type | STRING(256) | NULLABLE | Whether the destination is `polling` or `potential`. |
 | population | INTEGER | NULLABLE | Total voting-age population of the origin block group. |
@@ -239,13 +239,13 @@ Average distance traveled by each demographic group to each assigned polling loc
 
 ### residence_distances
 
-Average distance traveled by each demographic group from each residence (census block group). Aggregated by origin.
+Average distance traveled by each demographic group from each residence (census block). Aggregated by origin.
 
 | Column | Type | Mode | Description |
 |--------|------|------|-------------|
 | id | STRING(36) | REQUIRED | Primary key. UUID generated at creation. |
 | model_run_id | STRING(36) | REQUIRED | Foreign key to `model_runs.id`. The model run that produced this output. |
-| id_orig | STRING(256) | NULLABLE | Origin (census block group) GEOID. |
+| id_orig | STRING(256) | NULLABLE | Origin (census block) GEOID. |
 | demographic | STRING(256) | NULLABLE | Demographic group name. |
 | weighted_dist | FLOAT | NULLABLE | Sum of population-weighted distances for this demographic from this residence. |
 | demo_pop | INTEGER | NULLABLE | Total population of this demographic in this block group. |
