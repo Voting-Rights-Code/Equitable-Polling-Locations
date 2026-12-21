@@ -170,6 +170,8 @@ new_range:
 
 The following fields are defined in the `PollingModelConfig` class (see `python/solver/model_config.py`). When configs are uploaded to the database, `id` and `created_at` fields are generated automatically. For database column-level details, see the `model_configs` table in the [data dictionary](data_dictionary.md).
 
+Four fields get their default when they are missing or empty: `driving`, `log_distance`, `metric` and `penalized_sites`. The rule is the same for a YAML file and for a config in the database, so configs made before a field existed still load.
+
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | config_set | str | Yes | — | The name of the set of configs this config belongs to. Should match the folder name. |
@@ -189,7 +191,7 @@ The following fields are defined in the `PollingModelConfig` class (see `python/
 | capacity | float | Yes | — | Multiplicative factor for the capacity constraint. Should be `>= 1`. If not paired with `fixed_capacity_site_number`, capacity varies with the number of precincts. |
 | fixed_capacity_site_number | int | No | `null` | If set, holds per-location capacity constant at this number of people, rather than varying with the number of open precincts. |
 | driving | bool | No | `false` | If `true`, use driving distances (requires driving distance data to be available). If `false`, use haversine (straight-line) distances. See `metric`. |
-| metric | str | No | `haversine` | Choice between `haversine`, `driving_distance` and `driving_time`. A consistency check enforces that `driving` is false if and only if the metric is haversine. |
+| metric | str | No | `driving_distance` if `driving` is `true`, otherwise `haversine` | Choice between `haversine`, `driving_distance` and `driving_time`. A consistency check enforces that `driving` is false if and only if the metric is haversine. |
 | log_distance | bool | No | `false` | If `true`, the optimization uses the natural log of distances instead of raw distances. |
 
 

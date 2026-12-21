@@ -13,8 +13,9 @@ _BASE_DRIVING_YAML = os.path.join(
 )
 
 # yaml.safe_load returns one of these types, or bool. The driving check looks only
-# at the type, so one value of each type covers every non-boolean driving value.
-_NON_BOOLEAN_YAML_VALUES = ['True', 1, 1.5, None, ['a'], {'a': 1}, datetime.date(2024, 1, 1), b'a']
+# at the type, so one value of each type covers every non-boolean driving value. None is not in
+# the list, because an empty driving counts as missing.
+_NON_BOOLEAN_YAML_VALUES = ['True', 1, 1.5, ['a'], {'a': 1}, datetime.date(2024, 1, 1), b'a']
 
 
 def _write_config(tmp_path, overrides=None, drop=()):
@@ -63,18 +64,48 @@ def test_driving_must_be_a_boolean(tmp_path, driving_value):
         PollingModelConfig.load_config(config_path)
 
 
-def test_missing_metric_with_driving_true_says_metric_is_not_specified(tmp_path):
-    '''A config with driving: true and no metric fails, and the error says metric is not specified.'''
+def test_missing_metric_with_driving_true_loads_as_driving_distance(tmp_path, capsys):
+    '''A config with driving: true and no metric loads with metric driving_distance, and says so.'''
     config_path = _write_config(tmp_path, overrides={'driving': True}, drop=('metric',))
-    with pytest.raises(ValueError, match='metric is not specified'):
-        PollingModelConfig.load_config(config_path)
+    config = PollingModelConfig.load_config(config_path)
+    assert config.metric == 'driving_distance'
+    assert 'metric is not specified; using driving_distance' in capsys.readouterr().out
 
-@pytest.mark.parametrize('metric_value', ['minutes', None])
-def test_metric_rejects_invalid_value(tmp_path, metric_value):
-    '''A metric value outside the allowed list, including an empty one, fails.'''
-    config_path = _write_config(tmp_path, overrides={'driving': False, 'metric': metric_value})
+
+@pytest.mark.parametrize('driving, expected_metric', [(True, 'driving_distance'), (False, 'haversine')])
+def test_empty_metric_loads_as_a_missing_metric(tmp_path, driving, expected_metric):
+    '''A config with an empty metric gets the same metric as a config with no metric.'''
+    config_path = _write_config(tmp_path, overrides={'driving': driving, 'metric': None})
+    config = PollingModelConfig.load_config(config_path)
+    assert config.metric == expected_metric
+
+
+@pytest.mark.parametrize('field_name, expected_default', [
+    ('driving', False),
+    ('log_distance', False),
+    ('penalized_sites', []),
+])
+def test_empty_field_gets_its_default(tmp_path, field_name, expected_default):
+    '''An empty field that has a default loads with that default.'''
+    config_path = _write_config(tmp_path, overrides={field_name: None}, drop=('metric', 'driving'))
+    config = PollingModelConfig.load_config(config_path)
+    assert getattr(config, field_name) == expected_default
+
+
+@pytest.mark.parametrize('field_name', ['precincts_open', 'fixed_capacity_site_number'])
+def test_empty_field_with_no_default_stays_none(tmp_path, field_name):
+    '''An empty field that has no default loads as None.'''
+    config_path = _write_config(tmp_path, overrides={field_name: None})
+    config = PollingModelConfig.load_config(config_path)
+    assert getattr(config, field_name) is None
+
+
+def test_metric_rejects_invalid_value(tmp_path):
+    '''A metric value outside the allowed list fails.'''
+    config_path = _write_config(tmp_path, overrides={'driving': False, 'metric': 'minutes'})
     with pytest.raises(ValueError, match='must specify'):
         PollingModelConfig.load_config(config_path)
+
 
 def test_metric_haversine_requires_driving_false(tmp_path):
     config_path = _write_config(tmp_path, overrides={'driving': True, 'metric': 'haversine'})
