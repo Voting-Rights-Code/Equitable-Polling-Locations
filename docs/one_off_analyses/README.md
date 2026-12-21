@@ -1,0 +1,59 @@
+# One-off analyses
+
+This folder has one guide for each one-off analysis. A guide explains the question the analysis answers, how it answers it, the decisions made along the way, and what was delivered. It ends with how to run the analysis again. Start with the index below.
+
+## Index
+
+| Guide | What it answers | Location | Delivered |
+|---|---|---|---|
+| [Precinct analysis](precinct_analysis.md) | Which voters drive more than 15 or 20 minutes to their polling location, under the current precincts and under the model's optimal assignment? | Monongalia County, WV | July 2026 |
+
+When you add a guide, add a row here.
+
+## Two terms
+
+These docs use two terms with one meaning each.
+
+1. **One-off analysis.** A full analysis outside the main workflow. It has its own inputs, run order and deliveries. The main workflow runs the model and then `Basic_analysis.r`; see [result_analysis.md](../result_analysis.md). Example: the Monongalia precinct analysis.
+2. **Single delivery.** A delivery that is made one time, to ask the client a question, and that no script runs again. A one-off analysis can include single deliveries. Example: the image of Monongalia precincts 2, A and B, made to ask the county how those precincts are split.
+
+A one-off analysis uploads its deliveries to Google Cloud Storage with a deliverable folder and a record of its inputs. That rule, and where a single delivery's bucket path is recorded, are in [One-off analyses](../analysis_storage.md#one-off-analyses) in `analysis_storage.md`. The guides link to it and do not repeat it.
+
+
+## Template for a guide
+
+Copy these sections into a new file, `docs/one_off_analyses/<analysis_name>.md`. Keep the order. Write "None." in a section that has nothing to say.
+
+A guide is about the analysis first: why it was done and what it does. Only the last section is about how to run it. Make each section as long as the work needs. A small analysis can have one paragraph per section. [precinct_analysis.md](precinct_analysis.md) is an example of a large one.
+
+```markdown
+# <Name of the analysis>
+
+<The question, for whom, what we found, and when it was delivered.>
+
+## The question
+
+<What the client asked, and why.>
+
+## How we answer it
+
+<The method in plain words.>
+
+## The process
+
+<An explanation of the code, from the inputs to the deliverables.>
+
+## Choices and limits
+
+<The assumptions, and what they mean for the results.>
+
+## What was delivered
+
+<Each delivery and what it shows, including any single deliveries.>
+
+## To run it again
+
+<The scripts, the inputs and the order, so that a delivery can be checked or rebuilt.>
+```
+
+If an analysis does not fit this template, it has probably become part of the main workflow. Document it in `result_analysis.md` instead.
