@@ -3,22 +3,23 @@
 What's left before `delivery/Monongalia_County` goes to `dev`. Git and the PRs hold
 the history; this file holds only what is still to do and what is still live.
 
-Checked against `origin` on **2026-12-19**. Re-check before acting if time has passed.
+Checked against `origin` on **2026-12-21**. Re-check before acting if time has passed.
 
 **Working plan, not documentation.** The precinct workflow docs PR (#400, step 7) deletes it.
 
-> **Do not rebuild the dev container yet.** The container PR (#397) moves the container
-> to Python 3.12. Rebuild only when every branch you work on has merged a `dev` that
-> contains it. For this branch, that is the interim `dev` merge before step 1. If VS
-> Code offers **Rebuild Container** after a pull, decline it. To rebuild, follow
-> "Rebuilding after `.devcontainer/Dockerfile` or `environment.yml` changes" in
-> `CONTRIBUTING.md`.
+> **Do not rebuild the dev container yet.** The container PR (#397), in `dev` since
+> 2026-12-20, moves the container to Python 3.12. The rebuild is a step in the
+> driving-time plan (`docs/development/driving_time_cleanup_plan.md` on
+> `feature/driving-time-metric`), between its steps 6 and 7. That step is in PR #399
+> until the PR merges. One rebuild covers every branch on a machine. This epic must do
+> its interim `dev` merge first; see "Before step 1". Until the rebuild, if VS Code
+> offers **Rebuild Container** after a pull, decline it.
 
 ## Where things stand
 
 - The epic holds the precinct pipeline and the storage chain (#332, #341, #343, #378,
   #381).
-- It is 4 commits behind `dev`: the pandas PR (#396).
+- It is behind `dev` by the pandas PR (#396) and the container PR (#397).
 - One PR is open against it: #400, the precinct workflow docs, as a draft. It merges
   last; see step 7.
 - It cannot produce driving-time results: see "Where the Monongalia model inputs came
@@ -41,7 +42,8 @@ on that branch: D1 is its step 1, D2 is steps 2–7, D3 is step 8, and D4 is ste
   1. #234, in PR #399.
   2. Merge `dev` into the driving-time epic.
   3. A small PR for pandas 2.2.
-  4. #307. Work started on 2026-12-20, on a branch cut from the #234 branch.
+  4. Rebuild the dev container. It needs the interim `dev` merge of this epic.
+  5. #307. Work started on 2026-12-20, on a branch cut from the #234 branch.
 - **D3.** Rerun Monongalia on the DB path, after #307. Import the configs (generated
   from the D1 template), potential locations and driving distances, then run
   `model_run_db_cli`. The July 13 results use the old `distance_m` name, so they go
@@ -61,12 +63,13 @@ on that branch: D1 is its step 1, D2 is steps 2–7, D3 is step 8, and D4 is ste
 **Last:** #377, the precinct workflow docs, is written and open as PR #400. Merge it
 last, at step 7: its guide describes work that M2, M3 and steps 3 to 6 still change.
 
-**Before step 1: an interim `dev` merge.** Merge `dev` in once the container PR (#397)
-is in `dev`, before you rebuild the container. A plain merge is safe while `dev` has no
-driving-time code. Check first that
+**Before step 1: an interim `dev` merge.** This can be done now: the container PR (#397)
+is in `dev`. It must be done before the container rebuild in the driving-time plan,
+because the tests of this epic do not pass on the new image without it. A plain merge
+is safe while `dev` has no driving-time code. Check first that
 `git grep metric origin/dev -- python/solver/model_config.py` prints nothing. Step 1's
-guard is needed only after D4. A trial merge of #397 into this epic at 230c6a31 had no
-conflicts (#397, section 4).
+guard is needed only after D4. A trial merge of `dev` at `48d718d5` on 2026-12-21 had no
+conflicts.
 
 **Then, in order**
 
