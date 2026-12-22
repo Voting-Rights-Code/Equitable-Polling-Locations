@@ -30,6 +30,7 @@ from python.solver.model_config import PollingModelConfig
 from python.solver.model_data import get_blocks_gdf, load_potential_locations_csv
 from python.utils.driving_distance_matrix import (
     build_distance_matrix,
+    concat_nonempty,
     get_origins_with_blank_metrics,
     identify_unmatched_pairs,
 )
@@ -343,7 +344,7 @@ def main(argv=None):
         )
 
         #concatenate results and drop duplicates
-        combined = pd.concat([existing_df, new_df], ignore_index=True)
+        combined = concat_nonempty([existing_df, new_df])
         combined = combined.drop_duplicates(
             subset=[DISTANCE_ID_ORIG, DISTANCE_ID_DEST], keep='last',
         )

@@ -15,6 +15,7 @@ from python.utils.driving_distance_matrix import (
     _emit,
     _reject_negative_metric_values,
     build_distance_matrix,
+    concat_nonempty,
     get_origins_with_blank_metrics,
     matrix_response_to_long_df,
     identify_unmatched_pairs,
@@ -28,6 +29,28 @@ SAMPLE_LOCATIONS = {
     's1': [-84.0000, 33.9510],
     'd':  [-84.1000, 34.0000],
 }
+
+
+class TestConcatNonempty:
+    '''Concatenate frames while leaving out the empty ones.'''
+
+    def test_empty_frame_does_not_change_the_result(self):
+        '''An empty frame in the list changes neither the rows nor the dtypes.'''
+        empty = pd.DataFrame(columns=['id_orig', 'id_dest', 'distance_m'])
+        rows = pd.DataFrame({'id_orig': ['s0'], 'id_dest': ['d'], 'distance_m': [12.5]})
+
+        result = concat_nonempty([empty, rows])
+
+        pd.testing.assert_frame_equal(result, rows)
+
+    def test_all_empty_returns_an_empty_frame_with_the_columns(self):
+        '''A list of empty frames gives an empty frame that keeps the column names.'''
+        empty = pd.DataFrame(columns=['id_orig', 'id_dest', 'distance_m'])
+
+        result = concat_nonempty([empty, empty])
+
+        assert result.empty
+        assert list(result.columns) == ['id_orig', 'id_dest', 'distance_m']
 
 
 class TestGetOriginsWithBlankMetrics:
@@ -101,6 +124,17 @@ class TestMatrixResponseToLongDf:
         b_y = df.loc[(df['id_orig'] == 'b') & (df['id_dest'] == 'y'), 'distance_m'].iloc[0]
         assert a_x == 10.0
         assert b_y == 40.0
+
+    def test_all_null_response_gives_a_numeric_column(self):
+        '''A response in which no pair has a route still gives a numeric distance_m column.'''
+        df = matrix_response_to_long_df(
+            source_names=['a'],
+            dest_names=['x', 'y'],
+            distances=[[None, None]],
+            durations=[[None, None]],
+        )
+        assert pd.api.types.is_float_dtype(df['distance_m'])
+        assert df['distance_m'].isna().all()
 
 
 class TestBuildDistanceMatrix:
@@ -186,6 +220,27 @@ class TestUnroutableOriginsAreDropped:
         )
         assert set(df['id_orig']) == {'s0'}
         assert df['distance_m'].notna().all()
+
+    @patch('python.utils.driving_distance_matrix._batch_size', return_value=1)
+    @patch('python.utils.driving_distance_matrix.query_matrix')
+    def test_batch_with_no_route_at_all_is_dropped(self, mock_query, mock_batch_size):
+        '''A batch in which every pair is null is dropped, and the routed batch is kept.'''
+        # s0 routes; the batch of s1 is all null
+        mock_query.side_effect = [
+            {'distance': [[100.0]], 'duration': [[12.0]]},
+            {'distance': [[None]], 'duration': [[None]]},
+        ]
+        df = build_distance_matrix(
+            locations=SAMPLE_LOCATIONS,
+            source_ids=['s0', 's1'],
+            dest_ids=['d'],
+            matrix_url='http://ors:8082/ors/v2/matrix/driving-car',
+            log_fh=io.StringIO(), verbosity=0,
+        )
+        assert mock_batch_size.called
+        assert mock_query.call_count == 2
+        assert set(df['id_orig']) == {'s0'}
+        assert list(df['distance_m']) == [100.0]
 
 
 class TestIdentifyUnmatchedPairs:
