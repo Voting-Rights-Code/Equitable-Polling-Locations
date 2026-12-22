@@ -552,7 +552,7 @@ class TestRowsThatThisRunDidNotRequest:
     '''Rows for other pairs, such as block-group centroids, are kept and not checked.'''
 
     def _run_on_old_file(self, tmp_path, old_rows, routed_rows):
-        '''Run the CLI for block_a and block_b to poll_x, on a three-column file.
+        '''Write a three-column file, then run the CLI on it once.
 
         Args:
             tmp_path: Directory for the CSV and the log.
@@ -564,6 +564,19 @@ class TestRowsThatThisRunDidNotRequest:
         '''
         output_path = tmp_path / 'testing_driving_distances.csv'
         pd.DataFrame(old_rows, columns=['id_orig', 'id_dest', 'distance_m']).to_csv(output_path, index=False)
+        return self._run(tmp_path, routed_rows)
+
+    def _run(self, tmp_path, routed_rows):
+        '''Run the CLI for block_a and block_b to poll_x, on the file that is already in tmp_path.
+
+        Args:
+            tmp_path: Directory for the CSV and the log.
+            routed_rows: The (id_orig, id_dest, distance_m, duration_s) rows that ORS returns.
+
+        Returns:
+            A tuple of the exit code and the CSV as it was written.
+        '''
+        output_path = tmp_path / 'testing_driving_distances.csv'
         cli = 'python.scripts.generate_driving_distances_cli'
         locations = {'block_a': [-84.0, 33.9], 'block_b': [-84.05, 33.91], 'poll_x': [-84.1, 34.0]}
         with (
@@ -594,6 +607,25 @@ class TestRowsThatThisRunDidNotRequest:
         centroid_row = written[written['id_dest'] == 'centroid']
         assert centroid_row['distance_m'].tolist() == [300.0]
         assert centroid_row['duration_s'].isna().all()
+        assert '1 row(s)' in capsys.readouterr().out
+
+        second_exit_code, second_written = self._run(tmp_path, routed_rows=[])
+        assert second_exit_code == 0
+        assert '0 pairs to fetch' in capsys.readouterr().out
+        assert second_written.equals(written)
+
+    def test_row_from_an_unrequested_origin_is_kept_and_not_checked(self, tmp_path, capsys):
+        '''A row whose origin this run did not request is kept as it was, and does not fail the run.'''
+        exit_code, written = self._run_on_old_file(
+            tmp_path,
+            old_rows=[
+                ('block_a', 'poll_x', 100.0), ('block_b', 'poll_x', 200.0), ('block_removed', 'poll_x', 300.0),
+            ],
+            routed_rows=[('block_a', 'poll_x', 101.0, 56.0), ('block_b', 'poll_x', 201.0, 57.0)],
+        )
+        assert exit_code == 0
+        removed_row = written[written['id_orig'] == 'block_removed']
+        assert removed_row['distance_m'].tolist() == [300.0]
         assert '1 row(s)' in capsys.readouterr().out
 
     def test_origin_with_only_an_unrequested_row_is_reported(self, tmp_path, capsys):
