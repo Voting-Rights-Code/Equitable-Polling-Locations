@@ -3,7 +3,7 @@
 What's left before `feature/driving-time-metric` goes to `dev`. Git and the PRs hold
 the history; this file holds only what is still to do and what is still live.
 
-Checked against `origin` on **2026-12-21**. Re-check before acting if time has passed.
+Checked against `origin` on **2026-12-22**. Re-check before acting if time has passed.
 
 **Working plan, not documentation.** Step 9 deletes it.
 
@@ -23,9 +23,10 @@ separate ticket on the Monongalia epic (#403).
   (#296, #304, #315).
 - `dev` was last merged in on 2026-12-12 (`4de36a83`). Since then `dev` has gained the
   pandas PR (#396) and the container PR (#397).
-- **Do not merge `dev` again until #234 (step 4) lands.** Before that, the merge adds a
-  crash when an old 3-column driving CSV is resumed. The merge is step 5.
-- One PR is open against it: #399, for #234 (step 4).
+- The #234 PR (#399) merged on 2026-12-22 (`313c1b23`), so `dev` can now be merged
+  in. That merge is step 5, and it is next. `dev` has not changed since the container
+  PR, so the conflict notes in step 5 still hold.
+- No PR is open against the epic.
 - Work on #307 (step 7) started early, on `feature/307-fix-source-column-semantics`,
   cut from the #234 branch.
 - Known test failures, both also on `dev` and tracked there, not here:
@@ -54,8 +55,9 @@ separate ticket on the Monongalia epic (#403).
    Out of scope, decided 2026-11-28: the six tracked Tarrant `.yaml` configs already
    have `metric:`. Generated `.yaml` files on disk that have no tracked template (for
    example City of Madison) need no edit after #399.
-4. **#234: upgrade old driving files, and treat `distance_m` and `duration_s` the same
-   way.** In PR #399, which has the details. These decisions affect later work:
+4. ~~**#234: upgrade old driving files, and treat `distance_m` and `duration_s` the same
+   way.**~~ Done 2026-12-22 (#399, `313c1b23`). PR #399 has the details. These
+   decisions still affect later work:
    - A row with a blank `distance_m` or `duration_s` is sent to ORS again. This replaces
      the 2026-11-30 comment on #234, which kept blank `distance_m` rows.
    - The generator checks only the pairs that it requested. It keeps other rows.
@@ -103,8 +105,8 @@ separate ticket on the Monongalia epic (#403).
    results, and migrate the `results` table. The full list is in the
    [comment of 2026-12-20 on #307](https://github.com/Voting-Rights-Code/Equitable-Polling-Locations/issues/307#issuecomment-7889100365).
    - Work started on 2026-12-20 on `feature/307-fix-source-column-semantics`, cut
-     from the #234 branch. Point its PR at this epic after #399 merges, and merge
-     this epic into it after steps 5 and 6. Expect a conflict in
+     from the #234 branch. #399 has merged, so its PR can now point at this epic.
+     Merge this epic into it after steps 5 and 6. Expect a conflict in
      `python/solver/model_data.py`: both branches change `apply_metric`.
    - The precinct part (`flagged_optimized_distant_blocks()`) is #403, on the
      Monongalia epic. It is done there after this epic reaches it.
@@ -124,7 +126,7 @@ separate ticket on the Monongalia epic (#403).
 | ~~#392~~ | ~~A test that every tracked `.yaml_template` generates configs that load.~~ Done in #394. | 3 |
 | ~~#231~~ | ~~R handles configs with no `metric` (old DB rows give NA distances today).~~ Done in #398. | 3 |
 | ~~#336~~ | ~~Reconcile with #325's rework, and adopt the #305 fix.~~ Done in `f713e1bd`. | 2 |
-| #234 | Symmetric distance/duration check, and an upgrade path for legacy 3-column CSVs. | 4 |
+| ~~#234~~ | ~~Symmetric distance/duration check, and an upgrade path for legacy 3-column CSVs.~~ Done in #399. | 4 |
 | #307 | `distance_m` holds seconds for driving-time runs. Rename the column in `results` only, and tidy `results.csv`. | 7 |
 
 ## Related, not blocking
@@ -143,6 +145,17 @@ separate ticket on the Monongalia epic (#403).
 - #402 (Chad, Icebox): some pandas code reads columns as attributes
   (`df.distance_m`) and skips the column-name constants. #307 converts the reads
   that it changes. #402 owns the rest, and a check that prevents new ones.
+- #407: `pylint python/` does not check `python/scripts/`, which has no `__init__.py`.
+  The step 9 lint check therefore misses the scripts that #399 changed. Found during
+  #399. Waiting on Chad to choose a fix.
+- #338: retry and hand-correction of origins that ORS cannot route, in the driving
+  generator. It keeps failed pairs as blank values in the file. That clashes with a step
+  4 decision: a blank `distance_m` or `duration_s` row is sent to ORS again. Settle this
+  in #338 before work starts on it.
+- #317: two problems in `model_config.py`. The first, the duplicate `driving` and
+  `fixed_capacity_site_number` fields, is fixed on this epic (#384) and still present on
+  `dev`. After step 9, narrow #317 to the second problem: fields typed `str` that
+  default to `None`.
 
 ## Tickets to close by hand
 
@@ -152,7 +165,7 @@ open although their work is on this epic.
 - Done on the branch, no PR: #228 (Phase 1), #230 (Phase 3).
 - Done by PR into the branch: #295 (#296), #303 (#304), #392 (#394).
 - After step 3: #231 (Phase 4; #313 did the first part).
-- After step 4: #234 (#399).
+- Now, since step 4 is done: #234 (#399).
 - After step 7: #307.
 - After everything: #227 (the epic).
 - When you are happy with it as a findings record: #294.
