@@ -349,7 +349,7 @@ def _log_transform_metric_columns(distance_df: pd.DataFrame) -> pd.DataFrame:
     if DISTANCE_DURATION_S in distance_df.columns:
         metric_floors[DISTANCE_DURATION_S] = LOG_ZERO_DURATION_FLOOR_S
     for column, zero_floor in metric_floors.items():
-        distance_df[column].mask(distance_df[column] == 0.0, zero_floor, inplace=True)
+        distance_df[column] = distance_df[column].mask(distance_df[column] == 0.0, zero_floor)
         distance_df[column] = np.log(distance_df[column])
     return distance_df
 
