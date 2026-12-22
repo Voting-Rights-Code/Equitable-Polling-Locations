@@ -438,3 +438,32 @@ def test_build_distance_data_log_replaces_zero_distance(testing_config_driving, 
     assert len(distance_df) > 0
     assert distance_df['distance_m'].tolist() == pytest.approx([math.log(0.001)] * len(distance_df))
 
+
+def test_build_distance_data_log_transforms_duration(testing_config_driving, tmp_path, monkeypatch):
+    ''' With driving and log_distance, the build writes log(duration_s), and a duration of 0 as log(0.5). '''
+    driving_distances_df = model_data.load_driving_distances_csv(TESTING_DRIVING_DISTANCES_PATH)
+    driving_distances_df[DISTANCE_DURATION_S] = 100.0
+    driving_distances_df.loc[0, DISTANCE_DURATION_S] = 0.0
+    zero_origin = driving_distances_df.loc[0, DISTANCE_ID_ORIG]
+    zero_destination = driving_distances_df.loc[0, DISTANCE_ID_DEST]
+    monkeypatch.setattr(model_data, 'get_csv_driving_distances', lambda *args, **kwargs: driving_distances_df)
+    output_path = tmp_path / 'log_driving_durations.csv'
+
+    model_data.build_distance_data(
+        'csv',
+        census_year=testing_config_driving.census_year,
+        location=TEST_LOCATION,
+        driving=True,
+        log_distance=True,
+        map_source_date=MAP_SOURCE_DATE,
+        potential_locations_path_override=TESTING_POTENTIAL_LOCATIONS_PATH,
+        output_path_override=str(output_path),
+    )
+
+    distance_df = pd.read_csv(output_path, index_col=0, dtype={DISTANCE_ID_ORIG: str, DISTANCE_ID_DEST: str})
+    is_zero_pair = (distance_df[DISTANCE_ID_ORIG] == zero_origin) & (distance_df[DISTANCE_ID_DEST] == zero_destination)
+    other_durations = distance_df.loc[~is_zero_pair, DISTANCE_DURATION_S].dropna()
+    assert distance_df.loc[is_zero_pair, DISTANCE_DURATION_S].tolist() == pytest.approx([math.log(0.5)])
+    assert len(other_durations) > 0
+    assert other_durations.tolist() == pytest.approx([math.log(100.0)] * len(other_durations))
+
