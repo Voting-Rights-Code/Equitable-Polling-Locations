@@ -90,8 +90,8 @@ def matrix_response_to_long_df(source_names, dest_names, distances, durations) -
 
     Returns:
         A long-form DataFrame with columns ``id_orig``, ``id_dest``,
-        ``distance_m``, ``duration_s``. ``distance_m`` is numeric, also when no
-        pair in the response has a route.
+        ``distance_m``, ``duration_s``. ``distance_m`` and ``duration_s`` are
+        numeric, also when no pair in the response has a route.
     '''
     rows = []
     for source, distance_row, duration_row in zip(source_names, distances, durations):
@@ -106,10 +106,11 @@ def matrix_response_to_long_df(source_names, dest_names, distances, durations) -
         rows,
         columns=[DISTANCE_ID_ORIG, DISTANCE_ID_DEST, DISTANCE_DISTANCE_M, DISTANCE_DURATION_S],
     )
-    # A response in which every distance is null gives a column of None with
-    # dtype object. pandas deprecated the concatenation of such a column with
-    # numeric ones.
+    # A response in which every value of a metric is null gives a column of
+    # None with dtype object. pandas deprecated the concatenation of such a
+    # column with numeric ones.
     df[DISTANCE_DISTANCE_M] = pd.to_numeric(df[DISTANCE_DISTANCE_M])
+    df[DISTANCE_DURATION_S] = pd.to_numeric(df[DISTANCE_DURATION_S])
     return df
 
 
