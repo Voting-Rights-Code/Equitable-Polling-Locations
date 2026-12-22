@@ -137,7 +137,21 @@ State slugs are full Geofabrik names (`georgia`, `new-york`, `district-of-columb
 
 ### Unroutable origins fail the run
 
-Every populated census block needs a real driving distance for the solver to run, so an origin ORS cannot route is an error, not a warning. When any origin is unrouted, the CLI still writes the CSV with everything that was successfully computed (completed work is never lost), then **exits non-zero** and prints each missing origin with its id and lat/lon. Fix the underlying data (typically a bad block centroid) and rerun — the resume logic reads the existing CSV and fetches only the missing pairs. Rows patched into the CSV by hand are likewise recognized as satisfied on the next run. Note the check is origin-level: an origin that routes to some destinations but not others is not flagged here; that gap is caught downstream at model-run time. TODO: update after #338 is implemented.
+Every populated census block needs a real driving distance and driving time for the solver to run, so an origin ORS cannot route is an error, not a warning. When any origin is unrouted, the CLI still writes the CSV with everything that was successfully computed (completed work is never lost), then **exits non-zero** and prints each missing origin with its id and lat/lon. Fix the underlying data (typically a bad block centroid) and rerun — the resume logic reads the existing CSV and fetches only the pairs that are missing or incomplete. A row patched into the CSV by hand counts as done on the next run only when both `distance_m` and `duration_s` are filled in; a row with either value blank is sent to ORS again. The check covers only the pairs that this run requests: every census block to every place in `<Loc>_<ST>_potential_locations.csv`. Rows for other pairs, such as a polling location that was removed, stay in the CSV, and the CLI prints how many there are. Note the check is origin-level: an origin that routes to some destinations but not others is not flagged here; that gap is caught downstream at model-run time. TODO: update after #338 is implemented.
+
+### Block-group centroids are not routed
+
+The CLI does not route block-group centroids, because there are too many. So a config with `driving: true` must list `bg_centroid` in `bad_types`. Without it, the config stops with an error when it is loaded, from a YAML file or from the database.
+
+Some delivered configs do not follow this rule. Examples are the Madison "potential" driving sets, which allow centroids, and the two DeKalb "penalize_bg" driving sets, which penalize them. Their driving distances were calculated outside this repository, and they included centroids. These configs no longer load. Their results stay in the database. To route centroids again would be a new feature.
+
+### Driving files made before durations were added
+
+Older driving-distance CSVs have three columns: they have `distance_m` and no `duration_s`. A `driving_time` run on data built from one of them stops with a message that names `duration_s`. To add the durations:
+
+1. Run `generate_driving_distances_cli` again with the same config. Every row without a duration counts as not fetched, so the CLI routes every pair again and rewrites the CSV with all four columns. This takes as long as a first run for that county. The distances are replaced too, and they can change, because the map data can be newer than the data that made the old file. So the results of a `driving_distance` run can change after an upgrade.
+2. Delete the cached distance files for the location: `datasets/polling/<Loc>_<ST>/<Loc>_<ST>_driving_distances_<year>.csv` and `..._<year>_log.csv`. A model run, local or database, uses these files when they exist, so without this step it keeps the old data. Do this on each machine that has them.
+3. For database runs, import the new driving distances and build the distance data again, as described in [database.md](database.md): `db_import_driving_distances_cli`, then `db_import_distance_data_cli` with `-d`.
 
 
 ### Manual lifecycle (debugging / repeated experiments)

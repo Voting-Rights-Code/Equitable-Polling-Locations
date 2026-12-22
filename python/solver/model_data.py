@@ -757,22 +757,38 @@ def apply_metric(config: PollingModelConfig, distance_df: pd.DataFrame) -> pd.Da
         callers must not rely on the input's distance_m staying meters afterward.
 
     Raises:
-        ValueError: When driving_time is requested but duration_s is absent
-            (e.g. a legacy distance file generated before duration existed).
+        ValueError: When a driving metric is requested and the column it reads
+            (duration_s for driving_time, distance_m for driving_distance) is
+            absent or blank on every row. A legacy driving set from before
+            duration existed has no duration_s column as a local file, and an
+            all-null duration_s column from the DB. The message names the cached
+            distance file, because a run reads it even when the source is newer.
     '''
-    if config.metric != METRIC_DRIVING_TIME:
+    if config.metric == METRIC_HAVERSINE:
+        # Haversine is computed from coordinates, not generated, so it has no column to check.
         return distance_df
-    if DISTANCE_DURATION_S not in distance_df.columns:
-        raise ValueError(
-            f'metric is {METRIC_DRIVING_TIME!r} but the distance data has no '
-            f'{DISTANCE_DURATION_S} column. Regenerate driving distances with duration, '
-            f'or choose a distance metric.'
+
+    source_column_by_metric = {
+        METRIC_DRIVING_TIME: DISTANCE_DURATION_S,
+        METRIC_DRIVING_DISTANCE: DISTANCE_DISTANCE_M,
+    }
+    source_column = source_column_by_metric[config.metric]
+    if source_column not in distance_df.columns or distance_df[source_column].isna().all():
+        cached_path = build_distance_file_path(
+            config.census_year, config.location, config.driving, config.log_distance,
         )
-    # Alias in place rather than copying: the county-scale distance frame can be
-    # several GB, and a deep copy here stacks that memory on top of the solver
-    # subprocess, OOM-killing large driving_time runs. Only distance_m is rewritten;
-    # the on-disk cache is untouched (nothing is written back).
-    distance_df[DISTANCE_DISTANCE_M] = distance_df[DISTANCE_DURATION_S]
+        raise ValueError(
+            f'The distance metric is {config.metric!r} but the associated data has no '
+            f'{source_column} values. Regenerate driving distances with distance and '
+            f'duration, or choose another metric. If you have already regenerated them, '
+            f'delete the cached file {cached_path} and run again.'
+        )
+
+    if config.metric == METRIC_DRIVING_TIME:
+        # Alias in place: a copy of the county-scale frame (several GB)
+        # has caused out-of-memory kills.
+        # Only distance_m is rewritten; the on-disk cache is untouched.
+        distance_df[DISTANCE_DISTANCE_M] = distance_df[DISTANCE_DURATION_S]
     return distance_df
 
 

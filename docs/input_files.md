@@ -170,6 +170,8 @@ new_range:
 
 The following fields are defined in the `PollingModelConfig` class (see `python/solver/model_config.py`). When configs are uploaded to the database, `id` and `created_at` fields are generated automatically. For database column-level details, see the `model_configs` table in the [data dictionary](data_dictionary.md).
 
+Four fields get their default when they are missing or empty: `driving`, `log_distance`, `metric` and `penalized_sites`. The rule is the same for a YAML file and for a config in the database, so configs made before a field existed still load.
+
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | config_set | str | Yes | — | The name of the set of configs this config belongs to. Should match the folder name. |
@@ -177,7 +179,7 @@ The following fields are defined in the `PollingModelConfig` class (see `python/
 | location | str | Yes | — | Geographic location for the model. Must be of the form `<Location>_County_<ST>` or `Contained_in_<Location>_City_of_<ST>` to match census encoding. |
 | census_year | str | Yes | `2020` | The census year that maps and demographic data are pulled from. |
 | year | list[str] | Yes | — | Array of years of historical polling data relevant to this model (e.g., `['2020', '2022']`). Must not be empty. |
-| bad_types | list[str] | No | `[]` | Location types to exclude from consideration. Values must match `Location type` entries in the `*_potential_locations.csv` file. |
+| bad_types | list[str] | Yes | — | Location types to exclude from consideration. The field must be in the config, but it can be empty: `bad_types: []` or `bad_types:` excludes no types. Values must match `Location type` entries in the `*_potential_locations.csv` file, or be `bg_centroid` (block-group centroids). Must include `bg_centroid` when `driving` is `true`, because the driving-distance generator does not route centroids. |
 | beta | float | Yes | — | Kolm-Pollak inequality aversion parameter. Range: `[-2, 0]`. `0` = indifference (uses mean distance). `-1` is a typical value. More negative values weight equity more heavily. |
 | time_limit | int | Yes | — | Maximum solver runtime in seconds. |
 | limits_gap | float | Yes | `0.02` | The acceptable optimality gap for the solver. Smaller values give more precise solutions but take longer. |
@@ -188,14 +190,14 @@ The following fields are defined in the `PollingModelConfig` class (see `python/
 | max_min_mult | float | Yes | — | Multiplicative factor for the max-min distance constraint. Should be `>= 1`. Smaller values reduce compute time. |
 | capacity | float | Yes | — | Multiplicative factor for the capacity constraint. Should be `>= 1`. If not paired with `fixed_capacity_site_number`, capacity varies with the number of precincts. |
 | fixed_capacity_site_number | int | No | `null` | If set, holds per-location capacity constant at this number of people, rather than varying with the number of open precincts. |
-| driving | bool | No | `false` | If `true`, use driving distances (requires driving distance data to be available). If `false`, use haversine (straight-line) distances. See `metric`. |
-| metric | str | No | `haversine` | Choice between `haversine`, `driving_distance` and `driving_time`. A consistency check enforces that `driving` is false if and only if the metric is haversine. |
+| driving | bool | No | `false` | If `true`, use driving distances (requires driving distance data to be available). If `false`, use haversine (straight-line) distances. When `true`, `bad_types` must include `bg_centroid`. See `metric`. |
+| metric | str | No | `driving_distance` if `driving` is `true`, otherwise `haversine` | Choice between `haversine`, `driving_distance` and `driving_time`. A consistency check enforces that `driving` is false if and only if the metric is haversine. |
 | log_distance | bool | No | `false` | If `true`, the optimization uses the natural log of distances instead of raw distances. |
 
 
 ## OPTIONAL: Driving Distances CSV
 
-Driving distance data is only required when the config parameter `driving` is set to `True`. These distances must be calculated externally (e.g., using Open Street Map routing data).
+Driving distance data is only required when the config parameter `driving` is set to `True`. The `generate_driving_distances_cli` script calculates these distances; see "Generating driving distances" in [to_run.md](to_run.md).
 
 **File path:** `datasets/driving/<Location>/<Location>_driving_distances.csv`
 **Example:** `datasets/driving/Gwinnett_County_GA/Gwinnett_County_GA_driving_distances.csv`
@@ -206,9 +208,10 @@ If running the model from the database, use `python run.py db_import_driving_dis
 
 | Column Name | Type | Required | Description |
 |-------------|------|----------|-------------|
-| id_orig | STRING | Yes | Census block group GEOID. Must match the `GEOID20` values (without the `1000000US` prefix) from the TIGER shapefile `datasets/census/tiger/<County_ST>/tl_<YYYY>_<FIPS>_tabblock<YY>.shp`. Example: `131510703153004`. |
+| id_orig | STRING | Yes | Census block GEOID. Must match the `GEOID20` values (without the `1000000US` prefix) from the TIGER shapefile `datasets/census/tiger/<County_ST>/tl_<YYYY>_<FIPS>_tabblock<YY>.shp`. Example: `131510703153004`. |
 | id_dest | STRING | Yes | Name of the polling/potential location. Must match a `Location` value from `datasets/polling/<County_ST>/<County_ST>_potential_locations.csv`. Example: `Bethesda Senior Center`. |
 | distance_m | FLOAT | Yes | Driving distance in meters from `id_orig` to `id_dest`. Example: `10040.72`. |
+| duration_s | FLOAT | For `driving_time` | Driving time in seconds from `id_orig` to `id_dest`. A file made before this column existed does not have it; see "Driving files made before durations were added" in [to_run.md](to_run.md). |
 
 **Note:** When imported to the database, a `source` column is automatically added with the value `driving distance`. This column does not need to be in the CSV file.
 
