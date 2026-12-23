@@ -126,7 +126,7 @@ class TestMatrixResponseToLongDf:
         assert b_y == 40.0
 
     def test_all_null_response_gives_a_numeric_column(self):
-        '''A response in which no pair has a route still gives a numeric distance_m column.'''
+        '''A response in which no pair has a route still gives numeric distance_m and duration_s columns.'''
         df = matrix_response_to_long_df(
             source_names=['a'],
             dest_names=['x', 'y'],
@@ -135,6 +135,8 @@ class TestMatrixResponseToLongDf:
         )
         assert pd.api.types.is_float_dtype(df['distance_m'])
         assert df['distance_m'].isna().all()
+        assert pd.api.types.is_float_dtype(df['duration_s'])
+        assert df['duration_s'].isna().all()
 
 
 class TestBuildDistanceMatrix:
