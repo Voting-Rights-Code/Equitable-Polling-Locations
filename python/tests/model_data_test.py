@@ -291,6 +291,23 @@ def _driving_config(metric):
     return config
 
 
+def test_filter_distance_data_names_the_distance_type_when_values_are_missing(location_df_with_driving, capsys):
+    '''A driving_time run with blank durations for one origin stops, and the messages say driving time.'''
+    config = _driving_config('driving_time')
+    # The test driving file has no durations. Only which values are blank matters here, so copy distance_m.
+    df = location_df_with_driving.copy(deep=True)
+    df[DISTANCE_DURATION_S] = df[DISTANCE_DISTANCE_M]
+    surviving = model_data.filter_distance_data(config, _working_frame(config, df), False)
+    orig = surviving.iloc[0][DISTANCE_ID_ORIG]
+
+    df.loc[df[DISTANCE_ID_ORIG] == orig, DISTANCE_DURATION_S] = np.nan
+    working_df = apply_metric(config, df)
+
+    with pytest.raises(ValueError, match='Some driving time values are missing'):
+        model_data.filter_distance_data(config, working_df, False)
+    assert 'driving time missing for 1 origin(s)' in capsys.readouterr().out
+
+
 @pytest.mark.parametrize(
     'metric, expected_distance',
     [

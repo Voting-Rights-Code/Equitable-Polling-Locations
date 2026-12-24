@@ -850,7 +850,8 @@ def filter_distance_data(config: PollingModelConfig, distance_df: pd.DataFrame, 
     # Raise error if any distance is missing (null).
     invalid_mask = pd.isnull(filtered_distance_df[DISTANCE_DISTANCE])
     if invalid_mask.any():
-        # indicate destinations and origins lacking a valid driving distance
+        # indicate destinations and origins lacking a value, named by what distance holds
+        distance_type = filtered_distance_df[DISTANCE_DISTANCE_TYPE].iloc[0]
         all_orig = set(filtered_distance_df[DISTANCE_ID_ORIG])
         all_dest = set(filtered_distance_df[DISTANCE_ID_DEST])
         valid_df = filtered_distance_df[~invalid_mask]
@@ -859,10 +860,10 @@ def filter_distance_data(config: PollingModelConfig, distance_df: pd.DataFrame, 
         missing_origs = all_orig - valid_orig
         missing_dests = all_dest - valid_dest
         if len(missing_dests) > 0:
-            print(f'distances missing for {len(missing_dests)} destination(s): {missing_dests}')
+            print(f'{distance_type} missing for {len(missing_dests)} destination(s): {missing_dests}')
         if len(missing_origs) > 0:
-            print(f'distances missing for {len(missing_origs)} origin(s): {missing_origs}')
-        raise ValueError('Some distances are missing for current config setting.')
+            print(f'{distance_type} missing for {len(missing_origs)} origin(s): {missing_origs}')
+        raise ValueError(f'Some {distance_type} values are missing for the current config setting.')
 
     # Create other useful columns
     filtered_distance_df[DISTANCE_WEIGHTED_DIST] = (
