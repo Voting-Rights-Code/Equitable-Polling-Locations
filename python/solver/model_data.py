@@ -588,7 +588,12 @@ def load_driving_distances_csv(driving_distance_file_path: str) -> pd.DataFrame:
     if not os.path.isfile(driving_distance_file_path):
         raise ValueError(f'Driving distances file {driving_distance_file_path} does not exist.')
 
-    dtype_spec = {DISTANCE_ID_ORIG: PD_DTYPE_STR, DISTANCE_ID_DEST: PD_DTYPE_STR, DISTANCE_DISTANCE_M: np.float64}
+    dtype_spec = {
+        DISTANCE_ID_ORIG: PD_DTYPE_STR,
+        DISTANCE_ID_DEST: PD_DTYPE_STR,
+        DISTANCE_DISTANCE_M: np.float64,
+        DISTANCE_DURATION_S: np.float64,
+    }
 
     return pd.read_csv(driving_distance_file_path, index_col=False, dtype=dtype_spec)
 
