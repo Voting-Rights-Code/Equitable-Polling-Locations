@@ -16,6 +16,7 @@ from .constants import (
     CONFIG_MAP_SOURCE_DATE, CONFIG_LOCATION_SOURCE, CONFIG_YEAR, CONFIG_BAD_TYPES, CONFIG_PENALIZED_SITES,
     DATA_SOURCE_CSV,
     CONFIG_DRIVING, CONFIG_METRIC, METRIC_HAVERSINE, METRIC_DRIVING_DISTANCE, METRIC_DRIVING_TIME,
+    TIGER20_BG_CENTROID,
 )
 from python.utils.environments import Environment
 
@@ -34,6 +35,92 @@ IGNORE_ON_LOAD = [
     CONFIG_LOG_FILE_PATH, CONFIG_MAP_SOURCE_DATE, CONFIG_LOCATION_SOURCE,
     ENVIRONMENT,
 ]
+
+def fill_config_defaults(config_values: dict, config_label: str) -> dict:
+    '''Fill in the config fields that have a default and are missing or empty.
+
+    An old config lacks the fields that were added after it. In a YAML file, such a
+    field is missing. In a database row, its column is empty. Both ways to read a
+    config use this function, so that both give the same config.
+
+    The default of each field is the one that PollingModelConfig declares, except for
+    metric. A missing metric follows driving: driving_distance when driving is true,
+    because that is what driving meant before the metric field existed, otherwise
+    haversine. An empty field that has no default stays None. For example, None in
+    precincts_open means the number of existing polling places.
+
+    Args:
+        config_values: Config field names and their values.
+        config_label: Names the config in the message about a missing metric.
+
+    Returns:
+        A copy of config_values. A field that gets its PollingModelConfig default is
+        left out, so that the class supplies the default.
+    '''
+    fields_with_default = {
+        config_field.name
+        for config_field in fields(PollingModelConfig)
+        if config_field.default is not MISSING or config_field.default_factory is not MISSING
+    }
+    filled_values = {
+        name: value
+        for name, value in config_values.items()
+        if value is not None or name not in fields_with_default
+    }
+
+    if CONFIG_METRIC not in filled_values and filled_values.get(CONFIG_DRIVING) is True:
+        filled_values[CONFIG_METRIC] = METRIC_DRIVING_DISTANCE
+        print(
+            f'{config_label}: {CONFIG_METRIC} is not specified; using {METRIC_DRIVING_DISTANCE} '
+            f'because {CONFIG_DRIVING} is true.'
+        )
+
+    return filled_values
+
+
+def check_driving_and_metric(config_values: dict, config_label: str) -> None:
+    '''Check that driving and metric are valid, and that the config agrees with them.
+
+    Both ways to read a config use this check: a YAML file and a database row.
+    haversine needs driving off. driving_distance and driving_time need driving on.
+    A missing driving counts as False, and a missing metric counts as haversine.
+    When driving is on, bad_types must have bg_centroid, because the driving-distance
+    generator does not route block-group centroids.
+
+    Args:
+        config_values: Config field names and their values, from fill_config_defaults.
+        config_label: Names the config at the start of each error message.
+
+    Raises:
+        ValueError: When a value is not valid, when driving and metric do not agree, or
+            when a driving config allows block-group centroids.
+    '''
+    metric_value = config_values.get(CONFIG_METRIC, METRIC_HAVERSINE)
+    valid_metrics = (METRIC_HAVERSINE, METRIC_DRIVING_DISTANCE, METRIC_DRIVING_TIME)
+    if metric_value not in valid_metrics:
+        raise ValueError(f'{config_label} must specify {CONFIG_METRIC} as one of {valid_metrics}.')
+
+    driving_enabled = config_values.get(CONFIG_DRIVING, False)
+    if not isinstance(driving_enabled, bool):
+        raise ValueError(
+            f'{config_label} has {CONFIG_DRIVING}={driving_enabled!r}; it must be true or false.'
+        )
+
+    metric_needs_driving = metric_value in (METRIC_DRIVING_DISTANCE, METRIC_DRIVING_TIME)
+    if metric_needs_driving != driving_enabled:
+        raise ValueError(
+            f'{config_label} has inconsistent driving/{CONFIG_METRIC}: '
+            f'driving={driving_enabled} but {CONFIG_METRIC}={metric_value!r}. '
+            f'Use {METRIC_HAVERSINE!r} with driving: False, or '
+            f'{METRIC_DRIVING_DISTANCE!r}/{METRIC_DRIVING_TIME!r} with driving: True.'
+        )
+
+    if driving_enabled and TIGER20_BG_CENTROID not in (config_values.get(CONFIG_BAD_TYPES) or []):
+        raise ValueError(
+            f'{config_label} has {CONFIG_DRIVING}=True, so {CONFIG_BAD_TYPES} must include '
+            f'{TIGER20_BG_CENTROID!r}: the driving-distance generator does not route block-group centroids.'
+        )
+
 
 @dataclass
 class PollingModelConfig:
@@ -97,8 +184,9 @@ class PollingModelConfig:
 
     metric: str = METRIC_HAVERSINE
     ''' Which travel metric to optimize on: 'haversine' (straight-line meters),
-    'driving_distance' (road meters) or 'driving_time' (road seconds). Defaults
-    to haversine and validated for consistency with `driving` in load_config.'''
+    'driving_distance' (road meters) or 'driving_time' (road seconds). When a
+    config does not give it, fill_config_defaults sets it from `driving`.
+    check_driving_and_metric checks that the two agree.'''
 
     commit_hash: str = None
     '''NOT CURRENTLY IN USE. Git commit under which this code was run'''
@@ -166,38 +254,9 @@ class PollingModelConfig:
                     # pylint: disable-next=line-too-long
                     raise ValueError(f'Config file {config_yaml_path} must specify at least one value for array field {key}.')
 
-            # metric defaults to haversine and must agree with driving:
-            # haversine implies driving off; driving_distance/driving_time imply
-            # driving on.
-            metric_value = config.get(CONFIG_METRIC, METRIC_HAVERSINE)
-            valid_metrics = (METRIC_HAVERSINE, METRIC_DRIVING_DISTANCE, METRIC_DRIVING_TIME)
-            if metric_value not in valid_metrics:
-                raise ValueError(
-                    f'Config file {config_yaml_path} must specify {CONFIG_METRIC} as one of '
-                    f'{valid_metrics}.'
-                )
-            # check that the driving is a boolean
-            driving_enabled = config.get(CONFIG_DRIVING, False)
-            if not isinstance(driving_enabled, bool):
-                raise ValueError(
-                    f'Config file {config_yaml_path} has {CONFIG_DRIVING}={driving_enabled!r}; '
-                    f'it must be true or false.'
-                )
-            # check that the driving is consistent with the metric
-            metric_needs_driving = metric_value in (METRIC_DRIVING_DISTANCE, METRIC_DRIVING_TIME)
-            if metric_needs_driving != driving_enabled:
-                if CONFIG_METRIC in config:
-                    reason = f'driving={driving_enabled} but {CONFIG_METRIC}={metric_value!r}'
-                else:
-                    reason = (
-                        f'driving={driving_enabled} but {CONFIG_METRIC} is not specified, '
-                        f'so it defaults to {METRIC_HAVERSINE!r}'
-                    )
-                raise ValueError(
-                    f'Config file {config_yaml_path} has inconsistent driving/{CONFIG_METRIC}: {reason}. '
-                    f'Use {METRIC_HAVERSINE!r} with driving: False, or '
-                    f'{METRIC_DRIVING_DISTANCE!r}/{METRIC_DRIVING_TIME!r} with driving: True.'
-                )
+            config_label = f'Config file {config_yaml_path}'
+            config = fill_config_defaults(config, config_label)
+            check_driving_and_metric(config, config_label)
 
             result = PollingModelConfig(**config)
 

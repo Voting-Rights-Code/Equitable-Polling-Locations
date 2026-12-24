@@ -13,7 +13,6 @@ the db.
 from typing import Literal
 
 import argparse
-import datetime
 from multiprocessing import Pool
 import os
 from functools import partial
@@ -32,12 +31,26 @@ from python.utils.environments import load_env, Environment
 
 DEFAULT_MULTI_PROCESS_CONCURRENT = 1
 
-def load_configs(config_args: list[str], logdir: str, environment: Environment=None) -> list[PollingModelConfig]:
-    ''' Loads configs from the db '''
+def load_configs(
+    config_args: list[str], logdir: str, environment: Environment=None,
+) -> tuple[bool, list[PollingModelConfig]]:
+    '''Load configs from the database, and check each one before any of them runs.
+
+    A config that fails to convert is printed, and the rest are still checked, so that
+    one run shows every bad config of a set.
+
+    Args:
+        config_args: Each is a config set, or a config set and a config name as set/name.
+        logdir: The folder for the log file of each config.
+        environment: The database environment to read the configs from.
+
+    Returns:
+        False if any config failed to convert, and the configs that converted.
+    '''
 
     query = Query(environment)
 
-    # valid = True
+    valid = True
     results: list[PollingModelConfig] = []
 
     log_date_prefix = utils.log_date_prefix()
@@ -70,8 +83,15 @@ def load_configs(config_args: list[str], logdir: str, environment: Environment=N
             sys.exit(1)
 
         for config in configs:
-            # Convert the db config into a polling model config object
-            polling_model_config = query.create_polling_model_config(config)
+            try:
+                polling_model_config = query.create_polling_model_config(config)
+            # Any error in one config must not hide the errors in the others.
+            # pylint: disable-next=broad-exception-caught
+            except Exception as exception:
+                config_info = f'{config.id} {config.config_set}/{config.config_name}'
+                print(f'Failed to load config {config_info} due to:\n{exception}')
+                valid = False
+                continue
             polling_model_config.environment = environment
 
             # Setup logs as needed
@@ -88,7 +108,7 @@ def load_configs(config_args: list[str], logdir: str, environment: Environment=N
             print(f'Config: {config.id} {config.config_set}/{config.config_name}')
             print(polling_model_config.log_file_path)
 
-    return results
+    return (valid, results)
 
 
 def run_config(
@@ -136,8 +156,9 @@ def main(args: argparse.Namespace):
     if args.verbose:
         print(f'Writing logs to dir: {logdir}')
 
-    # Check that all files are valid, exist if they do not exist
-    configs = load_configs(args.configs, logdir, environment)
+    valid, configs = load_configs(args.configs, logdir, environment)
+    if not valid:
+        sys.exit(1)
 
     total_files: int = len(configs)
 

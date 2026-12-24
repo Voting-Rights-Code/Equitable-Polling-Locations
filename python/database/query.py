@@ -20,7 +20,7 @@ from sqlalchemy.orm import sessionmaker as SessionMaker
 
 from google.cloud import bigquery
 
-from python.solver.model_config import PollingModelConfig
+from python.solver.model_config import PollingModelConfig, check_driving_and_metric, fill_config_defaults
 from python import utils
 
 from python.utils.environments import Environment
@@ -165,7 +165,21 @@ class Query:
 
 
     def create_polling_model_config(self, config: models.ModelConfig) -> PollingModelConfig:
-        ''' Converts a SQLAlchemy config into the legacy PollingModelConfig dataclass '''
+        '''
+        Converts a SQLAlchemy config into the legacy PollingModelConfig dataclass.
+
+        A row imported before a column existed is empty in that column. The row gets the
+        same defaults and the same checks as a YAML file.
+
+        Args:
+            config: A row of the model_configs table.
+
+        Returns:
+            The PollingModelConfig, with db_id set to the id of the row.
+
+        Raises:
+            ValueError: When the row fails check_driving_and_metric.
+        '''
 
         column_names = [column.name for column in config.__table__.columns]
         column_names.sort()
@@ -175,6 +189,10 @@ class Query:
             for field in fields(PollingModelConfig)
             if field.name in column_names
         }
+
+        config_label = f'Database config {config.config_set}/{config.config_name} (id {config.id})'
+        model_config_dict = fill_config_defaults(model_config_dict, config_label)
+        check_driving_and_metric(model_config_dict, config_label)
 
         polling_model_config = PollingModelConfig(**model_config_dict)
         polling_model_config.db_id = config.id

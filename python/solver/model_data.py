@@ -159,10 +159,9 @@ def get_potential_locations_data(
     # The potential locations data needs further processing:
     # 1. add a destination type column
     potential_locations_df[DISTANCE_DEST_TYPE] = DISTANCE_DEST_TYPE_POLLING
-    potential_locations_df[DISTANCE_DEST_TYPE].mask(
+    potential_locations_df[DISTANCE_DEST_TYPE] = potential_locations_df[DISTANCE_DEST_TYPE].mask(
         potential_locations_df[POT_LOC_LOCATION_TYPE].str.contains(POT_LOC_LOCATION_TYPE_POTENTIAL_SUBSTR),
         DISTANCE_DEST_TYPE_POTENTIAL,
-        inplace=True,
     )
 
     # 2. change the lat, long into two columns
@@ -350,7 +349,7 @@ def _log_transform_metric_columns(distance_df: pd.DataFrame) -> pd.DataFrame:
     if DISTANCE_DURATION_S in distance_df.columns:
         metric_floors[DISTANCE_DURATION_S] = LOG_ZERO_DURATION_FLOOR_S
     for column, zero_floor in metric_floors.items():
-        distance_df[column].mask(distance_df[column] == 0.0, zero_floor, inplace=True)
+        distance_df[column] = distance_df[column].mask(distance_df[column] == 0.0, zero_floor)
         distance_df[column] = np.log(distance_df[column])
     return distance_df
 
@@ -721,17 +720,15 @@ def filter_dest_type(distance_df: pd.DataFrame, year_list: list[str]):
     #select data based on year
     #mark everything but bg_centroid as potential
     #then mark location_types with correct years as
-    distance_df[DISTANCE_DEST_TYPE].mask(
+    distance_df[DISTANCE_DEST_TYPE] = distance_df[DISTANCE_DEST_TYPE].mask(
         distance_df[DISTANCE_DEST_TYPE] != TIGER20_BG_CENTROID,
         DISTANCE_DEST_TYPE_POTENTIAL,
-        inplace=True,
     )
 
     # Set the dest_type to polling for every row that has a location_type like "2018" or "2020" from the year_list
-    distance_df[DISTANCE_DEST_TYPE].mask(
+    distance_df[DISTANCE_DEST_TYPE] = distance_df[DISTANCE_DEST_TYPE].mask(
         distance_df[DISTANCE_LOCATION_TYPE].str.contains('|'.join(year_list)),
         DISTANCE_DEST_TYPE_POLLING,
-        inplace=True,
     )
 
 
@@ -756,7 +753,8 @@ def apply_metric(config: PollingModelConfig, distance_df: pd.DataFrame) -> pd.Da
             duration_s is uniformly blank or missing. This guards against old data
             from before driving_time was implemented -- these data would have no 
             duration_s column as a local file, and an all-null duration_s column 
-            from the DB.
+            from the DB. The message names the cached distance file, because a
+            run reads it even when the source is newer.
     '''
     column_by_metric = {
         METRIC_HAVERSINE: DISTANCE_DISTANCE_M,
@@ -774,10 +772,14 @@ def apply_metric(config: PollingModelConfig, distance_df: pd.DataFrame) -> pd.Da
     if config.metric != METRIC_HAVERSINE and (
         metric_column not in distance_df.columns or distance_df[metric_column].isna().all()
     ):
+        cached_path = build_distance_file_path(
+            config.census_year, config.location, config.driving, config.log_distance,
+        )
         raise ValueError(
             f'The distance metric is {config.metric!r} but the associated data has no '
             f'{metric_column} values. Regenerate driving distances with distance and '
-            f'duration, or choose another metric.'
+            f'duration, or choose another metric. If you have already regenerated them, '
+            f'delete the cached file {cached_path} and run again.'
         )
 
     # Rename the metric column to distance and source to distance_type; drop the other metric columns

@@ -312,6 +312,8 @@ class TestResumeBehavior:
         assert build_call_kwargs['dest_ids'] == ['x']
         written = pd.read_csv(expected_output)
         assert list(written.columns) == ['id_orig', 'id_dest', 'distance_m', 'duration_s']
+        # The value from ORS replaces the old distance of 100.0.
+        assert written['distance_m'].tolist() == [101.0]
         assert written['duration_s'].tolist() == [56.0]
 
     @patch('python.scripts.generate_driving_distances_cli._assert_ors_reachable')
@@ -544,6 +546,99 @@ class TestUnroutedOriginReporting:
         assert 'blank distance_m or duration_s' in out
         assert 'block_half_filled' in out
         assert 'block_ok' not in out
+
+
+class TestRowsThatThisRunDidNotRequest:
+    '''Rows for other pairs, such as block-group centroids, are kept and not checked.'''
+
+    def _run_on_old_file(self, tmp_path, old_rows, routed_rows):
+        '''Write a three-column file, then run the CLI on it once.
+
+        Args:
+            tmp_path: Directory for the CSV and the log.
+            old_rows: The (id_orig, id_dest, distance_m) rows already in the file.
+            routed_rows: The (id_orig, id_dest, distance_m, duration_s) rows that ORS returns.
+
+        Returns:
+            A tuple of the exit code and the CSV as it was written.
+        '''
+        output_path = tmp_path / 'testing_driving_distances.csv'
+        pd.DataFrame(old_rows, columns=['id_orig', 'id_dest', 'distance_m']).to_csv(output_path, index=False)
+        return self._run(tmp_path, routed_rows)
+
+    def _run(self, tmp_path, routed_rows):
+        '''Run the CLI for block_a and block_b to poll_x, on the file that is already in tmp_path.
+
+        Args:
+            tmp_path: Directory for the CSV and the log.
+            routed_rows: The (id_orig, id_dest, distance_m, duration_s) rows that ORS returns.
+
+        Returns:
+            A tuple of the exit code and the CSV as it was written.
+        '''
+        output_path = tmp_path / 'testing_driving_distances.csv'
+        cli = 'python.scripts.generate_driving_distances_cli'
+        locations = {'block_a': [-84.0, 33.9], 'block_b': [-84.05, 33.91], 'poll_x': [-84.1, 34.0]}
+        with (
+            patch(f'{cli}._assert_ors_reachable'),
+            patch(f'{cli}.PollingModelConfig') as mock_config_class,
+            patch(f'{cli}.derive_origins_and_destinations',
+                  return_value=(locations, ['block_a', 'block_b'], ['poll_x'])),
+            patch(f'{cli}.build_distance_matrix', return_value=pd.DataFrame(
+                routed_rows, columns=['id_orig', 'id_dest', 'distance_m', 'duration_s'])),
+            patch(f'{cli}.build_driving_distances_file_path', return_value=str(output_path)),
+        ):
+            mock_config_class.load_config.return_value = MagicMock(
+                location='testing', census_year='2020', config_file_path=str(tmp_path / 'cfg.yaml'),
+            )
+            exit_code = main(['--testing', '-l', 'cfg.yaml', '--logdir', str(tmp_path / 'logs')])
+        return exit_code, pd.read_csv(output_path)
+
+    def test_old_file_with_an_unrequested_row_is_upgraded(self, tmp_path, capsys):
+        '''The run succeeds, keeps the unrequested row as it was, and says how many it did not check.'''
+        exit_code, written = self._run_on_old_file(
+            tmp_path,
+            old_rows=[
+                ('block_a', 'poll_x', 100.0), ('block_b', 'poll_x', 200.0), ('block_a', 'centroid', 300.0),
+            ],
+            routed_rows=[('block_a', 'poll_x', 101.0, 56.0), ('block_b', 'poll_x', 201.0, 57.0)],
+        )
+        assert exit_code == 0
+        centroid_row = written[written['id_dest'] == 'centroid']
+        assert centroid_row['distance_m'].tolist() == [300.0]
+        assert centroid_row['duration_s'].isna().all()
+        assert '1 row(s)' in capsys.readouterr().out
+
+        second_exit_code, second_written = self._run(tmp_path, routed_rows=[])
+        assert second_exit_code == 0
+        assert '0 pairs to fetch' in capsys.readouterr().out
+        assert second_written.equals(written)
+
+    def test_row_from_an_unrequested_origin_is_kept_and_not_checked(self, tmp_path, capsys):
+        '''A row whose origin this run did not request is kept as it was, and does not fail the run.'''
+        exit_code, written = self._run_on_old_file(
+            tmp_path,
+            old_rows=[
+                ('block_a', 'poll_x', 100.0), ('block_b', 'poll_x', 200.0), ('block_removed', 'poll_x', 300.0),
+            ],
+            routed_rows=[('block_a', 'poll_x', 101.0, 56.0), ('block_b', 'poll_x', 201.0, 57.0)],
+        )
+        assert exit_code == 0
+        removed_row = written[written['id_orig'] == 'block_removed']
+        assert removed_row['distance_m'].tolist() == [300.0]
+        assert '1 row(s)' in capsys.readouterr().out
+
+    def test_origin_with_only_an_unrequested_row_is_reported(self, tmp_path, capsys):
+        '''An origin that ORS cannot route fails the run, although the file has another row for it.'''
+        exit_code, _ = self._run_on_old_file(
+            tmp_path,
+            old_rows=[('block_a', 'poll_x', 100.0), ('block_b', 'centroid', 300.0)],
+            routed_rows=[('block_a', 'poll_x', 101.0, 56.0)],
+        )
+        assert exit_code == 1
+        output = capsys.readouterr().out
+        assert '1 origin(s) could not be routed' in output
+        assert 'block_b (lat=33.91, lon=-84.05)' in output
 
 
 class TestStateResolution:

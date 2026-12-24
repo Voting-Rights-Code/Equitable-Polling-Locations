@@ -381,10 +381,9 @@ def polling_model_factory(
 
     #new location marker
     distance_df[RESULT_NEW_LOCATION] = 0
-    distance_df[RESULT_NEW_LOCATION].mask(
+    distance_df[RESULT_NEW_LOCATION] = distance_df[RESULT_NEW_LOCATION].mask(
         distance_df[DISTANCE_DEST_TYPE] != DISTANCE_DEST_TYPE_POLLING,
         1,
-        inplace=True,
     )
 
     model.new_locations = pyo.Param(
