@@ -36,7 +36,8 @@ def incorporate_result(dist_df: pd.DataFrame, model: pyo.ConcreteModel, log_dist
     '''Input: dist_df--the main data frame containing the data for model
               model -- the solved model
               model.matching -- pyo boolean variable for when a residence is matched to a precinct (res, prec):bool
-    output: dataframe containing only the matched residences and precincts'''
+    output: dataframe containing only the matched residences and precincts, without the
+            weighted_dist and kp_factor columns that only the solver uses'''
 
     #turn matched solution into df
     matching_list = [(key[0], key[1], model.matching[key].value) for key in model.matching]
@@ -55,7 +56,8 @@ def incorporate_result(dist_df: pd.DataFrame, model: pyo.ConcreteModel, log_dist
         raise ValueError('The model has no matched precincts')
     if any(result_df[RESULT_MATCHING].isnull()):
         raise ValueError('The model has some unmatched precincts')
-    result_df = result_df.loc[result_df[RESULT_MATCHING] == 1]
+    # Drop after the filter, on the matched rows only: the full frame can be several GB
+    result_df = result_df.loc[result_df[RESULT_MATCHING] == 1].drop(columns=[DISTANCE_WEIGHTED_DIST, RESULT_KP_FACTOR])
     if log_distance:
         result_df[DISTANCE_DISTANCE] = math.e**result_df[DISTANCE_DISTANCE]
 
