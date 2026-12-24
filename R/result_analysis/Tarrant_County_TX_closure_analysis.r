@@ -127,7 +127,7 @@ three_years_results <- results_dt[descriptor %in% c('2024', '2025', '2026')
 #melt the wide demographic columns into long form
 demographic_cols <- c('population', 'hispanic', 'white', 'black', 'native', 'asian')
 three_years_long <- melt(three_years_results,
-                  id.vars = c('id_orig', 'descriptor', 'id_dest', 'Address', 'distance_m', 'pct_hispanic'),
+                  id.vars = c('id_orig', 'descriptor', 'id_dest', 'Address', 'distance', 'pct_hispanic'),
                   measure.vars = demographic_cols,
                   variable.name = 'demographic',
                   value.name = 'demo_pop')
@@ -135,8 +135,8 @@ three_years_long <- melt(three_years_results,
 #one column per year for both destination and distance
 block_distance_by_year <- dcast(three_years_long,
                   id_orig + demographic + demo_pop + pct_hispanic ~ descriptor,
-                  value.var = c('id_dest', 'Address', 'distance_m'))
-block_distance_by_year[ , pct_change_24_to_26 := round((`distance_m_2026`-`distance_m_2024`)/`distance_m_2024`, 2)
+                  value.var = c('id_dest', 'Address', 'distance'))
+block_distance_by_year[ , pct_change_24_to_26 := round((`distance_2026`-`distance_2024`)/`distance_2024`, 2)
                 ]
 Address_cols <- names(block_distance_by_year)[grepl('Address', names(block_distance_by_year))] 
 address_cols <- gsub('Address', 'address', Address_cols)

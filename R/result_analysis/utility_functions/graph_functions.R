@@ -92,7 +92,7 @@ scale_distance_columns <- function(dt, metric_labels = METRIC_LABELS){
 	#rename columns
 	scale_lookup <- setNames(metric_labels$scale, metric_labels$metric)
 	#identify distance columns
-	distance_cols <- intersect(c('distance_m', 'weighted_dist', 'avg_dist', 'y_EDE'), names(dt))
+	distance_cols <- intersect(c('distance', 'weighted_dist', 'avg_dist', 'y_EDE'), names(dt))
 	#if they exist, scale them
 	if (length(distance_cols) > 0){
 		dt[ , (distance_cols) := lapply(.SD, function(x) x * scale_lookup[metric]), .SDcols = distance_cols]
