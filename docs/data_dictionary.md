@@ -96,7 +96,7 @@ Pairwise driving distances between census block centroids and polling/potential 
 | id_orig | STRING(256) | REQUIRED | Origin identifier — the census block GEOID. |
 | id_dest | STRING(256) | REQUIRED | Destination identifier — the polling/potential location. |
 | distance_m | FLOAT | REQUIRED | Driving distance in meters from origin to destination. |
-| source | STRING(256) | REQUIRED | Source of the driving distance data (e.g., `driving distance`). |
+| source | STRING(256) | REQUIRED | Source of the driving distance data (e.g., `driving`). |
 
 ---
 
@@ -142,7 +142,7 @@ The intermediate distance dataset used directly by the optimizer. Each row repre
 | pacific_islander | INTEGER | REQUIRED | Native Hawaiian and Other Pacific Islander alone voting-age population. Census table P3_007N. |
 | other | INTEGER | REQUIRED | Some other race alone voting-age population. Census table P3_008N. |
 | multiple_races | INTEGER | REQUIRED | Two or more races voting-age population. Census table P3_009N. |
-| source | STRING(256) | REQUIRED | Distance calculation method (e.g., `haversine distance`, `driving distance`, `log haversine distance`, `log driving distance`). |
+| source | STRING(256) | REQUIRED | Distance calculation method (e.g., `haversine`, `driving`, `log haversine`, `log driving`). |
 
 ---
 

@@ -213,5 +213,5 @@ If running the model from the database, use `python run.py db_import_driving_dis
 | distance_m | FLOAT | Yes | Driving distance in meters from `id_orig` to `id_dest`. Example: `10040.72`. |
 | duration_s | FLOAT | For `driving_time` | Driving time in seconds from `id_orig` to `id_dest`. A file made before this column existed does not have it; see "Driving files made before durations were added" in [to_run.md](to_run.md). |
 
-**Note:** When imported to the database, a `source` column is automatically added with the value `driving distance`. This column does not need to be in the CSV file.
+**Note:** When imported to the database, a `source` column is automatically added with the value `driving`. This column does not need to be in the CSV file.
 
