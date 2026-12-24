@@ -626,6 +626,7 @@ class TestRowsThatThisRunDidNotRequest:
         assert exit_code == 0
         removed_row = written[written['id_orig'] == 'block_removed']
         assert removed_row['distance_m'].tolist() == [300.0]
+        assert removed_row['duration_s'].isna().all()
         assert '1 row(s)' in capsys.readouterr().out
 
     def test_origin_with_only_an_unrequested_row_is_reported(self, tmp_path, capsys):
