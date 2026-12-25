@@ -208,7 +208,7 @@ class TestModelRunDbCliDbOutput:
         config_name = f'{sid}_config_basic'
         config_ref = f'{sid}/{config_name}'
 
-        run_cli(MODULE, config_ref, '-e', 'test', '-o', 'db')
+        result = run_cli(MODULE, config_ref, '-e', 'test', '-o', 'db')
 
         query = Query(test_environment)
 
@@ -233,4 +233,12 @@ class TestModelRunDbCliDbOutput:
         assert len(run_rows) == 1, (
             f"Expected exactly one ModelRun record for config_set='{sid}', "
             f"config_name='{config_name}', but found {len(run_rows)}."
+        )
+
+        # A failed upload does not stop the run: it only sets success to False.
+        assert run_rows[0].success is True, (
+            f"The ModelRun for config_set='{sid}', config_name='{config_name}' "
+            'has success False: at least one of the four result tables failed to upload.\n'
+            f'--- stdout ---\n{result.stdout}\n'
+            f'--- stderr ---\n{result.stderr}'
         )
