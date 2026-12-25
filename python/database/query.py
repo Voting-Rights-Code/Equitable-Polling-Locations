@@ -7,14 +7,17 @@ Credentials are assumed to be setup by the user by using the glcloud cli.
     e.g. "gcloud auth application-default login"
 '''
 
+import os
 from dataclasses import fields
 from typing import Optional, List
 from datetime import datetime
 
 import pandas as pd
-import os
-os.environ["GRPC_DNS_RESOLVER"] = "native"
 
+# Set before the Google client imports below, which use gRPC.
+os.environ['GRPC_DNS_RESOLVER'] = 'native'
+
+# pylint: disable=wrong-import-position
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import sessionmaker as SessionMaker
 
@@ -27,6 +30,7 @@ from python.utils.environments import Environment
 
 from . import models
 from . import sqlalchemy_main
+# pylint: enable=wrong-import-position
 
 
 class Query:
