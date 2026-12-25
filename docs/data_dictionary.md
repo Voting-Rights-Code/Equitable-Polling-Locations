@@ -173,7 +173,7 @@ The matched origin–destination pairs from the optimization model output. Each 
 | model_run_id | STRING(36) | REQUIRED | Foreign key to `model_runs.id`. The model run that produced this result. |
 | id_orig | STRING(256) | NULLABLE | Origin census block GEOID. |
 | id_dest | STRING(256) | NULLABLE | Destination polling location identifier. |
-| distance_m | FLOAT | NULLABLE | Distance in meters from origin to assigned destination. If `log_distance` was true in the config, this is the exponentiated (original-scale) distance. |
+| distance | FLOAT | NULLABLE | Distance from origin to assigned destination, in the run's metric: meters for haversine and driving distance, seconds for driving time. `distance_type` names the metric. If `log_distance` was true in the config, this is the exponentiated (original-scale) value. |
 | haversine_m | FLOAT | NULLABLE | Haversine (straight-line) distance in meters, when available. |
 | county | STRING(256) | NULLABLE | County name. |
 | address | STRING(256) | NULLABLE | Street address of the assigned polling location. |
@@ -193,11 +193,11 @@ The matched origin–destination pairs from the optimization model output. Each 
 | pacific_islander | INTEGER | NULLABLE | Native Hawaiian and Other Pacific Islander alone voting-age population. |
 | other | INTEGER | NULLABLE | Some other race alone voting-age population. |
 | multiple_races | INTEGER | NULLABLE | Two or more races voting-age population. |
-| weighted_dist | FLOAT | NULLABLE | Population-weighted distance: `population * distance_m`. |
-| kp_factor | FLOAT | NULLABLE | Kolm-Pollak exponential factor: `e^(-beta * alpha * distance_m)`. Used in EDE calculation. |
+| weighted_dist | FLOAT | NULLABLE | Blank in new runs. Old runs filled it with `population * distance`, computed before the solve: in a `log_distance` run, on the log of the distance. |
+| kp_factor | FLOAT | NULLABLE | Blank in new runs. Old runs filled it with the Kolm-Pollak factor `e^(-beta * alpha * distance)`, computed before the solve. The EDE calculation does not read this column. |
 | new_location | INTEGER | NULLABLE | 1 if the assigned location is new (not a current polling place); 0 otherwise. |
 | matching | INTEGER | NULLABLE | 1 if this origin is matched to this destination in the optimal solution; 0 otherwise. In the results table, all rows have `matching = 1`. |
-| source | STRING(256) | NULLABLE | Distance calculation method (e.g., `haversine distance`, `driving distance`). |
+| distance_type | STRING(256) | NULLABLE | What `distance` holds: `haversine distance`, `driving distance` or `driving time`, with the prefix `log ` when the run optimized on the log (e.g., `log driving time`). |
 
 ---
 
@@ -216,7 +216,7 @@ The Equally Distributed Equivalent (EDE) distance summary by demographic group f
 | demo_pop | INTEGER | NULLABLE | Total population count for this demographic group. |
 | avg_kp_weight | FLOAT | NULLABLE | Average KP weight: `demo_res_obj_summand / demo_pop`. |
 | y_ede | FLOAT | NULLABLE | The EDE value: `(-1 / (beta * alpha)) * ln(avg_kp_weight)`. The equity-adjusted equivalent distance. Lower values indicate more equitable outcomes. |
-| source | STRING(256) | NULLABLE | Distance calculation method used. |
+| distance_type | STRING(256) | NULLABLE | The metric of the run, as in `results.distance_type` (e.g., `log driving time`). |
 
 ---
 
@@ -233,7 +233,7 @@ Average distance traveled by each demographic group to each assigned polling loc
 | weighted_dist | FLOAT | NULLABLE | Sum of population-weighted distances for this demographic assigned to this precinct. |
 | demo_pop | INTEGER | NULLABLE | Total population of this demographic assigned to this precinct. |
 | avg_dist | FLOAT | NULLABLE | Average distance for this demographic to this precinct (weighted_dist / demo_pop). |
-| source | STRING(256) | NULLABLE | Distance calculation method used. |
+| distance_type | STRING(256) | NULLABLE | The metric of the run, as in `results.distance_type` (e.g., `log driving time`). |
 
 ---
 
@@ -250,7 +250,7 @@ Average distance traveled by each demographic group from each residence (census 
 | weighted_dist | FLOAT | NULLABLE | Sum of population-weighted distances for this demographic from this residence. |
 | demo_pop | INTEGER | NULLABLE | Total population of this demographic in this block group. |
 | avg_dist | FLOAT | NULLABLE | Average distance for this demographic from this residence (weighted_dist / demo_pop). |
-| source | STRING(256) | NULLABLE | Distance calculation method used. |
+| distance_type | STRING(256) | NULLABLE | The metric of the run, as in `results.distance_type` (e.g., `log driving time`). |
 
 ---
 

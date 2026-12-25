@@ -252,5 +252,37 @@ Alembic will manage the changes needed for adding new database tables.
 
 [See alembic documentation](https://alembic.sqlalchemy.org/en/latest/tutorial.html) for more information on migration management and command line options, including how to downgrade the database.
 
+## Renaming a column or table
+
+Write a rename migration by hand. Do not use `--autogenerate` for it.
+
+> **CAUTION:** `alembic revision --autogenerate` compares the names in the models with the names in the database. It cannot detect a rename. It writes a drop of the old column and an add of a new, empty column. If you run that migration, the data in the old column is deleted.
+
+**NOTE:** Development and code changes involving updates to the database should be tested in scratch datasets, and only applied to the `equitable_polling_locations_prod` dataset after a code review and merge has been accepted.
+
+1. Rename the column or table in the SQLAlchemy model in the `.../models` directory.
+2. Activate conda `$ conda activate equitable-polls` (see earlier instructions)
+3. Create an empty migration file: `$ alembic revision -m "A SMALL DESCRIPTION OF YOUR CHANGES HERE"`. Without `--autogenerate`, this does not connect to the database.
+4. In the new file, write each rename as an `ALTER TABLE` statement in `op.execute`. Use one statement for each column. The migration tests read only the first rename in each statement.
+
+    ```python
+    def upgrade() -> None:
+        config = op.get_context().config
+        db_dataset = config.get_main_option('DB_DATASET')
+
+        op.execute(
+            f'ALTER TABLE `{db_dataset}.results` '
+            f'RENAME COLUMN `distance_m` TO `distance`'
+        )
+    ```
+
+    Write `downgrade()` with the same statements, in the reverse order and with the names swapped.
+5. When a migration renames both a column and its table, rename the column first. In the other order, BigQuery does not rename the column, and it gives no error.
+6. Run the migration tests: `$ pytest python/tests/migration_schema_test.py`. They check each rename against the columns that exist at that point in the migration chain.
+7. Upgrade your scratch database `$ alembic upgrade head`
+8. Commit your changes in `.../models` and the added files in `.../alembic/versions` to git as appropriate
+
+Examples: `025192210ae9_rename_polling_locations_to_distance_.py` renames a column and a table. `051f20a2dd9c_rename_result_distance_and_distance_type.py` renames five columns in four tables.
+
 
 
