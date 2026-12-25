@@ -46,7 +46,7 @@ def test_load_model_csv_results(test_results_path):
     assert len(df) == 4
     assert 'id_orig' in df.columns
     assert 'matching' in df.columns
-    assert 'distance_m' in df.columns
+    assert 'distance' in df.columns
 
 
 def test_load_model_csv_results_column_types(test_results_path):
@@ -54,7 +54,7 @@ def test_load_model_csv_results_column_types(test_results_path):
     df = imports.load_model_csv(models.Result, {}, test_results_path)
 
     assert df['population'].dtype == np.int32
-    assert df['distance_m'].dtype == np.float64
+    assert df['distance'].dtype == np.float64
     assert df['matching'].dtype == np.int32
 
 
@@ -205,3 +205,29 @@ def test_duration_s_columns_are_nullable():
     ''' The duration_s columns on DrivingDistance and DistanceData are nullable. '''
     assert DrivingDistance.__table__.columns['duration_s'].nullable is True
     assert DistanceData.__table__.columns['duration_s'].nullable is True
+
+
+def test_result_model_has_distance_and_no_distance_m():
+    ''' The Result model has a float distance column, and no distance_m column. '''
+    column_types = build_model_column_types(models.Result)
+    assert column_types['distance'] == np.float64
+    assert 'distance_m' not in column_types
+
+
+@pytest.mark.parametrize('model_class', [
+    models.Result,
+    models.EDES,
+    models.PrecintDistance,
+    models.ResidenceDistance,
+])
+def test_result_models_have_distance_type_and_no_source(model_class):
+    ''' Each result model has a string distance_type column, and no source column. '''
+    column_types = build_model_column_types(model_class)
+    assert column_types['distance_type'] == str
+    assert 'source' not in column_types
+
+
+def test_result_weighted_dist_and_kp_factor_are_nullable():
+    ''' The Result model accepts rows that have no weighted_dist and no kp_factor. '''
+    assert models.Result.__table__.columns['weighted_dist'].nullable is True
+    assert models.Result.__table__.columns['kp_factor'].nullable is True
