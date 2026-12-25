@@ -681,16 +681,25 @@ def _view_name_from_builder_call(call_node: ast.Call) -> str | None:
 def validate_migration_chain(versions_dir: str) -> list[str]:
     """Walk the full migration chain and validate schema consistency.
 
-    Builds the migration chain from the versions directory, parses each
-    migration's upgrade() function, and applies operations to a SchemaState
-    tracker. Returns any errors found (operations that reference nonexistent
-    tables or columns).
+    Args:
+        versions_dir: Path to the Alembic versions directory.
+
+    Returns:
+        List of error strings, for operations that reference nonexistent
+        tables or columns. Empty list means the chain is consistent.
+    """
+    return build_schema_from_chain(versions_dir).errors
+
+
+def build_schema_from_chain(versions_dir: str) -> SchemaState:
+    """Apply every migration's upgrade() in chain order to a SchemaState.
 
     Args:
         versions_dir: Path to the Alembic versions directory.
 
     Returns:
-        List of error strings. Empty list means the chain is consistent.
+        The SchemaState after the last migration: its tables and columns,
+        and any errors found on the way.
     """
     chain = build_migration_chain(versions_dir)
     schema = SchemaState()
@@ -707,7 +716,7 @@ def validate_migration_chain(versions_dir: str) -> list[str]:
         for operation in operations:
             _apply_operation(schema, operation, revision)
 
-    return schema.errors
+    return schema
 
 
 def _apply_operation(schema: SchemaState, operation: dict,
