@@ -37,12 +37,12 @@ Use scratch datasets when testing and developing new fields or features in the d
         * Data location: Select us-east4 (N. Virginia).
     1. Under the Advanced options.
         * Default table expiration: Check the box for "Enable table expiration" and set the default to 100 days. This automatically cleans up old tables to save on storage costs.
-        * Find the Time travel window setting and change it from 7 days to 0. This disables data recovery for deleted or modified data, which reduces storage costs.
+        * Find the Time travel window setting and change it from 7 days to 2 (minimum allowed). This shortens the window for recovering deleted or modified data to 2 days, which reduces storage costs.
     1. Finalize: Click Create dataset. You can now create and test tables within your personal scratch dataset.
-1. Initialize your new database by running migrations on it to create all the expected tables.
+1. Add your new scratch dataset as an environment in `settings.yaml`. See `settings_example.yaml` for the format. Alembic reads this file to find the dataset, so do this step first.
+1. Create the tables in the new dataset:
     1. Initialize your environment, if necessary: ```conda activate equitable-polls```
-    1. Run alembic: ```alembic upgrade head```
-1. Add your new scratch dataset as an environment in `settings.yaml`. See `settings_example.yaml` for the format.
+    1. Run alembic: ```alembic upgrade head```. When prompted, enter the name of your new environment from `settings.yaml`.
 
 ## Writing model run output to the database
 
