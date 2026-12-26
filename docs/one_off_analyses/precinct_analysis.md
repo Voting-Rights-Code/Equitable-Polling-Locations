@@ -177,7 +177,7 @@ The scripts write every output to `precinct_analysis_outputs/Monongalia_County_W
 | `long_drive_time_routes.geojson` | Step 8 | The route of each populated block that is more than 30 minutes from its polling location | | Long drive routes |
 | `precinct_2_a_b_split.png` | The precinct 2, A and B script | Precincts 2, A and B from the state map | | Single delivery |
 
-The outputs in this folder are also in git today. The precinct uploads ticket (#340) stops tracking them, after their upload is checked.
+The outputs in this folder are also in git today. After their upload is checked, the precinct uploads ticket (#340) stops tracking them, except `location_precinct_mismatches.csv` and `precinct_polling_location_crosswalk.csv`. Those two stay in git, in this folder, because they record decisions that a person made. Another county follows the same pattern.
 
 ### Where the deliveries go
 
