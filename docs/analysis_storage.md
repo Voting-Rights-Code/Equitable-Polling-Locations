@@ -5,7 +5,7 @@ An R analysis script can upload its outputs (maps, plots, CSVs) to a Google Clou
 Two kinds of work use it:
 
 1. The optimization output analysis, `Basic_analysis.r`. See [result_analysis.md](result_analysis.md). This is the main pattern.
-2. One-off analyses, such as the Monongalia precinct analysis. See [one_off_analyses/](one_off_analyses/README.md). They use the main pattern with two additions; see [One-off analyses](#one-off-analyses).
+2. One-off analyses. See [one_off_analyses/](one_off_analyses/README.md). One that builds on `Basic_analysis.r`, such as the Tarrant closure analysis, uses the main pattern. One that does something different, such as the Monongalia precinct analysis, adds two things; see [One-off analyses](#one-off-analyses).
 
 The shared bucket can be browsed in the [Google Cloud Storage](https://console.cloud.google.com/storage/browser/equitable-polling-analysis;tab=objects?forceOnBucketsSortingFiltering=true&project=equitable-polling-locations&prefix=&forceOnObjectsSortingFiltering=false) console, if access is granted.
 
@@ -61,7 +61,7 @@ Each run gets a new datestamp folder, so earlier results are never overwritten. 
 
 ## One-off analyses
 
-A [one-off analysis](one_off_analyses/README.md#two-terms) is a full analysis outside the optimization output analysis, for example the Monongalia distance analysis (`scripts/extract_precincts.r`). Its deliveries must be traceable to the input data they were built from. So it uses the main pattern plus two additions:
+A [one-off analysis](one_off_analyses/README.md#two-terms) is a full analysis outside the optimization output analysis. If it builds on `Basic_analysis.r`, as the Tarrant closure analysis does, it uses the main pattern and nothing more. If it does something different, as the Monongalia distance analysis (`scripts/extract_precincts.r`) does, its deliveries must be traceable to the input data they were built from. So it uses the main pattern plus two additions:
 
 1. **A deliverable folder.** One analysis can produce several deliverables (the distance analysis, the flagged-precinct layers), so a one-off adds a folder that names what is delivered. The script sets it near the top:
 

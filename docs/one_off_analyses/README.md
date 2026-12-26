@@ -1,12 +1,13 @@
 # One-off analyses
 
-This folder has one guide for each one-off analysis. A guide explains the question the analysis answers, how it answers it, the decisions made along the way, and what was delivered. It ends with how to run the analysis again. Start with the index below.
+This folder has one guide for each one-off analysis. A guide explains the question the analysis answers, how it answers it, the decisions made along the way, and what was shared, and with whom. It ends with how to run the analysis again. Start with the index below.
 
 ## Index
 
-| Guide | What it answers | Location | Delivered |
+| Guide | What it answers | Location | Shared |
 |---|---|---|---|
 | [Precinct analysis](precinct_analysis.md) | Which voters drive more than 15 or 20 minutes to their polling location, under the current precincts and under the model's optimal assignment? | Monongalia County, WV | July 2026 |
+| [Tarrant closure analysis](tarrant_closure_analysis.md) | Did the county close polling locations at a higher rate where more Latine voters live, and does a race-blind selection do the same? | Tarrant County, TX | Sept 2026 |
 
 When you add a guide, add a row here.
 
@@ -17,7 +18,7 @@ These docs use two terms with one meaning each.
 1. **One-off analysis.** A full analysis outside the main workflow. It has its own inputs, run order and deliveries. The main workflow runs the model and then `Basic_analysis.r`; see [result_analysis.md](../result_analysis.md). Example: the Monongalia precinct analysis.
 2. **Single delivery.** A delivery that is made one time, to ask the client a question, and that no script runs again. A one-off analysis can include single deliveries. Example: the image of Monongalia precincts 2, A and B, made to ask the county how those precincts are split.
 
-A one-off analysis uploads its deliveries to Google Cloud Storage with a deliverable folder and a record of its inputs. That rule, and where a single delivery's bucket path is recorded, are in [One-off analyses](../analysis_storage.md#one-off-analyses) in `analysis_storage.md`. The guides link to it and do not repeat it.
+A one-off analysis that builds on `Basic_analysis.r`, such as the Tarrant closure analysis, uploads with the main pattern. A one-off analysis that does something different, such as the Monongalia precinct analysis, also adds a deliverable folder and a record of its inputs. Both rules, and where a single delivery's bucket path is recorded, are in [One-off analyses](../analysis_storage.md#one-off-analyses) in `analysis_storage.md`. The guides link to it and do not repeat it.
 
 
 ## Template for a guide
@@ -29,11 +30,11 @@ A guide is about the analysis first: why it was done and what it does. Only the 
 ```markdown
 # <Name of the analysis>
 
-<The question, for whom, what we found, and when it was delivered.>
+<The question, who asked it, what we found, and who saw the results and when.>
 
 ## The question
 
-<What the client asked, and why.>
+<What was asked, by whom, and why.>
 
 ## How we answer it
 
@@ -49,7 +50,7 @@ A guide is about the analysis first: why it was done and what it does. Only the 
 
 ## What was delivered
 
-<Each delivery and what it shows, including any single deliveries.>
+<What was delivered or shown, to whom, and what each part shows, including any single deliveries.>
 
 ## To run it again
 
