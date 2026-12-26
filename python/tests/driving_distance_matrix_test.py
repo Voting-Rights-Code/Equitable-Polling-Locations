@@ -198,6 +198,8 @@ class TestBuildDistanceMatrix:
         # query_directions should have been called for the failing source x each dest.
         assert mock_directions.called
         assert (result['distance_m'] == 12345.0).any()
+        retried_row = result[result['distance_m'] == 12345.0]
+        assert retried_row['duration_s'].tolist() == [600.0]
         # The directions URL must be derived from the matrix URL via the project helper.
         expected_directions_url = 'http://ors:8080/ors/v2/directions/driving-car'
         for call in mock_directions.call_args_list:
@@ -222,6 +224,7 @@ class TestUnroutableOriginsAreDropped:
         )
         assert set(df['id_orig']) == {'s0'}
         assert df['distance_m'].notna().all()
+        assert df['duration_s'].notna().all()
 
     @patch('python.utils.driving_distance_matrix._batch_size', return_value=1)
     @patch('python.utils.driving_distance_matrix.query_matrix')
@@ -243,6 +246,7 @@ class TestUnroutableOriginsAreDropped:
         assert mock_query.call_count == 2
         assert set(df['id_orig']) == {'s0'}
         assert list(df['distance_m']) == [100.0]
+        assert list(df['duration_s']) == [12.0]
 
 
 class TestIdentifyUnmatchedPairs:
@@ -480,6 +484,24 @@ class TestBuildMatrixNegativeHandling:
     def test_negative_distance_raises(self, mock_query):
         # s1's cell is negative -> invalid data, must abort the build.
         mock_query.return_value = {'distance': [[100.0], [-1.0]], 'duration': [[12.0], [24.0]]}
+        log_fh = io.StringIO()
+        with pytest.raises(ValueError, match='negative'):
+            build_distance_matrix(
+                locations={
+                    's0': [-84.0000, 33.9500],
+                    's1': [-84.0000, 33.9510],
+                    'd':  [-84.1000, 34.0000],
+                },
+                source_ids=['s0', 's1'],
+                dest_ids=['d'],
+                matrix_url='http://ors:8082/ors/v2/matrix/driving-car',
+                log_fh=log_fh, verbosity=0,
+            )
+
+    @patch('python.utils.driving_distance_matrix.query_matrix')
+    def test_negative_duration_raises(self, mock_query):
+        # s1's duration is negative and its distance is positive -> invalid data, must abort the build.
+        mock_query.return_value = {'distance': [[100.0], [200.0]], 'duration': [[12.0], [-1.0]]}
         log_fh = io.StringIO()
         with pytest.raises(ValueError, match='negative'):
             build_distance_matrix(

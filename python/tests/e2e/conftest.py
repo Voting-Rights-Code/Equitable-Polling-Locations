@@ -2,7 +2,6 @@
 
 # pylint: disable=redefined-outer-name
 
-import math
 import os
 import shutil
 import subprocess
@@ -13,6 +12,7 @@ import pandas as pd
 import pytest
 import yaml
 
+from python.solver.model_data import _log_transform_metric_columns
 from python.utils.directory_constants import (
     CONFIG_BASE_DIR,
     DRIVING_DIR,
@@ -218,10 +218,13 @@ def pytest_collection_modifyitems(config, items):
 
 
 def _apply_log_transform(src_path: str, dest_path: str) -> None:
-    """Read a distance CSV and write a copy with log-transformed distance_m values.
+    """Read a distance CSV and write a copy with the log of distance_m, and of duration_s when present.
+
+    Uses the build's own log transform, so the file holds what a log run of the build would use.
 
     Args:
-        src_path: Path to the source CSV file containing a ``distance_m`` column.
+        src_path: Path to the source CSV file containing a ``distance_m`` column
+            and, optionally, a ``duration_s`` column.
         dest_path: Path where the log-transformed CSV will be written.
 
     Raises:
@@ -236,7 +239,7 @@ def _apply_log_transform(src_path: str, dest_path: str) -> None:
             f"{bad_count} rows in {src_path} have distance_m <= 0; "
             f"log transform is undefined."
         )
-    df['distance_m'] = df['distance_m'].apply(math.log)
+    _log_transform_metric_columns(df)
     df.to_csv(dest_path, index=False)
 
 
@@ -363,8 +366,8 @@ def e2e_test_data(e2e_session_id, pytestconfig):
 
     _apply_log_transform(_SRC_DISTANCES, distances_log_path)
     # Log-transform the synthesized driving CSV (not the raw source) so the
-    # log-driving distance data keeps the duration_s column. _apply_log_transform
-    # only logs distance_m; duration_s stays as the raw synthetic value (positive).
+    # log-driving distance data has a duration_s column. Both distance_m and
+    # duration_s are logged, as in the build.
     _apply_log_transform(driving_distances_path, driving_distances_log_path)
 
     # --- DB-import-ready distance CSVs (stripped of 'county' column) ----------

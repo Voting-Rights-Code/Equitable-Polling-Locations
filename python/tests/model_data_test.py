@@ -231,6 +231,19 @@ def test_load_driving_distances_csv_tolerates_duration_column(tmp_path):
     df = model_data.load_driving_distances_csv(str(path))
     assert 'duration_s' in df.columns
     assert df['distance_m'].tolist() == [100.0, 200.0]
+    assert df['duration_s'].tolist() == [12.0, 24.0]
+
+
+def test_load_driving_distances_csv_reads_whole_number_durations_as_float(tmp_path):
+    ''' A file with whole-number durations loads duration_s as float64, as distance_m is. '''
+    path = tmp_path / 'd.csv'
+    path.write_text(
+        'id_orig,id_dest,distance_m,duration_s\n'
+        '1,A,100,12\n'
+        '2,A,200,24\n'
+    )
+    df = model_data.load_driving_distances_csv(str(path))
+    assert df['duration_s'].dtype == np.float64
 
 
 def test_load_driving_distances_csv_still_reads_legacy_three_column(tmp_path):

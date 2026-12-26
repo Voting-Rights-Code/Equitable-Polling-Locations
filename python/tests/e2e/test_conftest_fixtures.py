@@ -8,6 +8,7 @@ are created on disk by the :func:`e2e_test_data` fixture.
 import os
 import re
 
+import numpy as np
 import pandas as pd
 import pytest
 import yaml
@@ -123,6 +124,16 @@ class TestE2eTestDataContent:
         src_df = pd.read_csv(e2e_test_data['distances'])
         log_df = pd.read_csv(e2e_test_data['distances_log'])
         assert (src_df['distance_m'] != log_df['distance_m']).all()
+
+    def test_log_transform_applied_to_driving_durations(self, e2e_test_data):
+        """For each pair, duration_s in the driving log file is the log of duration_s in the staged driving file."""
+        staged_df = pd.read_csv(e2e_test_data['driving_distances'])
+        log_df = pd.read_csv(e2e_test_data['driving_distances_log'])
+        merged = staged_df.merge(
+            log_df, on=['id_orig', 'id_dest'], suffixes=('_staged', '_log'), validate='one_to_one',
+        )
+        assert len(merged) == len(staged_df)
+        np.testing.assert_allclose(merged['duration_s_log'], np.log(merged['duration_s_staged']))
 
     def test_driving_distances_differ_from_haversine(self, e2e_test_data):
         """Driving distances must differ from haversine for every matched pair.
