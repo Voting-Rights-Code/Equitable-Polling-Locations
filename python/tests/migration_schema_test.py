@@ -1,9 +1,12 @@
 """Tests for migration schema validator."""
 import os
 
+import pytest
+
+from python.database import models
 from python.tests.migration_schema_validator import (
     SchemaState, get_revision_info, build_migration_chain,
-    extract_operations, validate_migration_chain,
+    build_schema_from_chain, extract_operations, validate_migration_chain,
 )
 
 VERSIONS_DIR = os.path.join(
@@ -477,3 +480,17 @@ class TestMigrationChainValidation:
             'Migration chain has schema consistency errors:\n'
             + '\n'.join(f'  - {error}' for error in errors)
         )
+
+
+@pytest.mark.parametrize('model_class', [
+    models.Result,
+    models.EDES,
+    models.PrecintDistance,
+    models.ResidenceDistance,
+])
+def test_result_table_columns_after_migrations_match_model(model_class):
+    """The columns of each result table after the last migration are the model's columns."""
+    schema = build_schema_from_chain(VERSIONS_DIR)
+    table_name = model_class.__tablename__
+    model_columns = set(model_class.__table__.columns.keys())
+    assert schema.tables[table_name] == model_columns

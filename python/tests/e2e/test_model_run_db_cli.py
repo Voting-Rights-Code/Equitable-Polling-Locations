@@ -96,16 +96,20 @@ def cleanup_csv_results(e2e_session_id, pytestconfig):
 
 @pytest.mark.e2e
 @pytest.mark.e2e_db
+@pytest.mark.usefixtures('imported_distance_data_all', 'imported_configs')
 class TestModelRunDbCliCsvOutput:
-    """Tests verifying that model_run_db_cli writes correct CSV output files."""
+    """Tests verifying that model_run_db_cli writes correct CSV output files.
 
-    def test_single_config_csv_output(self, e2e_test_data, imported_distance_data_all, imported_configs):
+    The ``imported_distance_data_all`` and ``imported_configs`` fixtures are wired
+    via ``usefixtures``, so every test in this class has all the distance data
+    and all the configs in the DB, without taking the fixtures as unused parameters.
+    """
+
+    def test_single_config_csv_output(self, e2e_test_data):
         """Running a single DB config with -o csv produces the expected result file.
 
         Args:
             e2e_test_data: Session-scoped test data dict.
-            imported_distance_data_all: Ensures all distance data is in the DB.
-            imported_configs: Ensures all configs are in the DB.
         """
         sid = e2e_test_data['sid']
         config_ref = f'{sid}/{sid}_config_basic'
@@ -117,13 +121,11 @@ class TestModelRunDbCliCsvOutput:
             f"Expected results file not found: {files['results']}"
         )
 
-    def test_config_set_runs_all(self, e2e_test_data, imported_distance_data_all, imported_configs):
+    def test_config_set_runs_all(self, e2e_test_data):
         """Running the whole config set with -o csv produces result files for all configs.
 
         Args:
             e2e_test_data: Session-scoped test data dict.
-            imported_distance_data_all: Ensures all distance data is in the DB.
-            imported_configs: Ensures all configs are in the DB.
         """
         sid = e2e_test_data['sid']
 
@@ -138,16 +140,14 @@ class TestModelRunDbCliCsvOutput:
         # Verify the result directory itself was created.
         rdir = _result_dir(sid)
         assert os.path.isdir(rdir), (
-            f"Expected results directory to exist after config-set run: {rdir}"
+            f'Expected results directory to exist after config-set run: {rdir}'
         )
 
-    def test_verbose_output(self, e2e_test_data, imported_distance_data_all, imported_configs):
+    def test_verbose_output(self, e2e_test_data):
         """Running with -v produces non-empty stdout output.
 
         Args:
             e2e_test_data: Session-scoped test data dict.
-            imported_distance_data_all: Ensures all distance data is in the DB.
-            imported_configs: Ensures all configs are in the DB.
         """
         sid = e2e_test_data['sid']
         config_ref = f'{sid}/{sid}_config_basic'
@@ -156,13 +156,14 @@ class TestModelRunDbCliCsvOutput:
 
         assert result.stdout.strip(), 'Expected non-empty stdout with -v flag'
 
-    def test_driving_time_config_solves(self, e2e_test_data, imported_distance_data_all, imported_configs):
+    def test_driving_time_config_solves(self, e2e_test_data):
         """A driving_time config loaded from the DB solves and writes a result file.
+
+        The class fixtures import the duration_s column with the distance data, and
+        the metric column with the configs.
 
         Args:
             e2e_test_data: Session-scoped test data dict.
-            imported_distance_data_all: Ensures all distance data (incl. duration) is in the DB.
-            imported_configs: Ensures all configs (incl. metric) are in the DB.
         """
         sid = e2e_test_data['sid']
         config_ref = f'{sid}/{sid}_config_driving_duration'
@@ -182,22 +183,19 @@ class TestModelRunDbCliCsvOutput:
 
 @pytest.mark.e2e
 @pytest.mark.e2e_db
+@pytest.mark.usefixtures('imported_distance_data_all', 'imported_configs')
 class TestModelRunDbCliDbOutput:
-    """Tests verifying that model_run_db_cli writes results to the database."""
+    """Tests verifying that model_run_db_cli writes results to the database.
 
-    def test_single_config_db_output(
-        self,
-        e2e_test_data,
-        imported_distance_data_all,
-        imported_configs,
-        test_environment,
-    ):
+    The ``imported_distance_data_all`` and ``imported_configs`` fixtures are wired
+    via ``usefixtures``, as in ``TestModelRunDbCliCsvOutput``.
+    """
+
+    def test_single_config_db_output(self, e2e_test_data, test_environment):
         """Running a single config with -o db creates a ModelRun record in the DB.
 
         Args:
             e2e_test_data: Session-scoped test data dict.
-            imported_distance_data_all: Ensures all distance data is in the DB.
-            imported_configs: Ensures all configs are in the DB.
             test_environment: The loaded test environment; skips if not configured.
         """
         # Import lazily to avoid pulling in DB dependencies at collection time.
@@ -208,7 +206,7 @@ class TestModelRunDbCliDbOutput:
         config_name = f'{sid}_config_basic'
         config_ref = f'{sid}/{config_name}'
 
-        run_cli(MODULE, config_ref, '-e', 'test', '-o', 'db')
+        result = run_cli(MODULE, config_ref, '-e', 'test', '-o', 'db')
 
         query = Query(test_environment)
 
@@ -233,4 +231,12 @@ class TestModelRunDbCliDbOutput:
         assert len(run_rows) == 1, (
             f"Expected exactly one ModelRun record for config_set='{sid}', "
             f"config_name='{config_name}', but found {len(run_rows)}."
+        )
+
+        # A failed upload does not stop the run: it only sets success to False.
+        assert run_rows[0].success is True, (
+            f"The ModelRun for config_set='{sid}', config_name='{config_name}' "
+            'has success False: at least one of the four result tables failed to upload.\n'
+            f'--- stdout ---\n{result.stdout}\n'
+            f'--- stderr ---\n{result.stderr}'
         )

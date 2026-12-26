@@ -36,7 +36,8 @@ def incorporate_result(dist_df: pd.DataFrame, model: pyo.ConcreteModel, log_dist
     '''Input: dist_df--the main data frame containing the data for model
               model -- the solved model
               model.matching -- pyo boolean variable for when a residence is matched to a precinct (res, prec):bool
-    output: dataframe containing only the matched residences and precincts'''
+    output: dataframe containing only the matched residences and precincts, without the
+            weighted_dist and kp_factor columns that only the solver uses'''
 
     #turn matched solution into df
     matching_list = [(key[0], key[1], model.matching[key].value) for key in model.matching]
@@ -55,9 +56,10 @@ def incorporate_result(dist_df: pd.DataFrame, model: pyo.ConcreteModel, log_dist
         raise ValueError('The model has no matched precincts')
     if any(result_df[RESULT_MATCHING].isnull()):
         raise ValueError('The model has some unmatched precincts')
-    result_df = result_df.loc[result_df[RESULT_MATCHING] == 1]
+    # Drop after the filter, on the matched rows only: the full frame can be several GB
+    result_df = result_df.loc[result_df[RESULT_MATCHING] == 1].drop(columns=[DISTANCE_WEIGHTED_DIST, RESULT_KP_FACTOR])
     if log_distance:
-        result_df[DISTANCE_DISTANCE_M] = math.e**result_df[DISTANCE_DISTANCE_M]
+        result_df[DISTANCE_DISTANCE] = math.e**result_df[DISTANCE_DISTANCE]
 
     return result_df
 
@@ -70,21 +72,22 @@ def demographic_domain_summary(result_df: pd.DataFrame, domain: str):
 
     if domain not in [DISTANCE_ID_DEST, DISTANCE_ID_ORIG]:
         raise ValueError('domain much be in [id_dest, id_orig]')
-    #extract unique source value for later
-    source_value = result_df[DISTANCE_SOURCE].unique()
+    #extract unique distance_type value for later
+    distance_type_value = result_df[DISTANCE_DISTANCE_TYPE].unique()
     #Transform to get distance and population by demographic, destination pairs for each origin
+    demographic_columns = [
+        DISTANCE_TOTAL_POPULATION, DISTANCE_WHITE, DISTANCE_BLACK, DISTANCE_NATIVE, DISTANCE_ASIAN, DISTANCE_HISPANIC,
+    ]
     demographic_all = pd.melt(
-        result_df[[
-            domain, DISTANCE_DISTANCE_M, DISTANCE_TOTAL_POPULATION, DISTANCE_WHITE, DISTANCE_BLACK, DISTANCE_NATIVE, DISTANCE_ASIAN, DISTANCE_HISPANIC,
-        ]],
-        id_vars=[domain, DISTANCE_DISTANCE_M],
-        value_vars=[DISTANCE_TOTAL_POPULATION, DISTANCE_WHITE, DISTANCE_BLACK, DISTANCE_NATIVE, DISTANCE_ASIAN, DISTANCE_HISPANIC],
+        result_df[[domain, DISTANCE_DISTANCE, *demographic_columns]],
+        id_vars=[domain, DISTANCE_DISTANCE],
+        value_vars=demographic_columns,
         var_name=RESULT_DEMOGRAPHIC,
         value_name=RESULT_DEMO_POP,
     )
 
     #create a weighted distance column for people of each demographic
-    demographic_all[DOMAIN_WEIGHTED_DIST] = demographic_all[RESULT_DEMO_POP] * demographic_all[DISTANCE_DISTANCE_M]
+    demographic_all[DOMAIN_WEIGHTED_DIST] = demographic_all[RESULT_DEMO_POP] * demographic_all[DISTANCE_DISTANCE]
 
     #calculate the total population of each demographic sent to each precinct
     demographic_pop = demographic_all[
@@ -102,8 +105,8 @@ def demographic_domain_summary(result_df: pd.DataFrame, domain: str):
     #calculate the average distance
     demographic_prec[RESULT_AVG_DIST] = demographic_prec[DOMAIN_WEIGHTED_DIST] / demographic_prec[RESULT_DEMO_POP]
 
-    #add source data back in
-    demographic_prec[DISTANCE_SOURCE] = source_value[0]
+    #add distance_type back in
+    demographic_prec[DISTANCE_DISTANCE_TYPE] = distance_type_value[0]
 
     return demographic_prec
 
@@ -114,8 +117,8 @@ def demographic_summary(demographic_df: pd.DataFrame, result_df: pd.DataFrame, b
     alpha -- the data derived normalization factor
     Output: Calculate the average distances traveled by each demographic group.'''
 
-    #extract unique source value for later
-    source_value = result_df[DISTANCE_SOURCE].unique()
+    #extract unique distance_type value for later
+    distance_type_value = result_df[DISTANCE_DISTANCE_TYPE].unique()
 
     #calculate the total distance traveled by each demographic group
     demographic_dist = demographic_df[DOMAIN_WEIGHTED_DIST].groupby(RESULT_DEMOGRAPHIC).agg(PD_SUM)
@@ -130,11 +133,11 @@ def demographic_summary(demographic_df: pd.DataFrame, result_df: pd.DataFrame, b
     result[RESULT_AVG_DIST] = result[DOMAIN_WEIGHTED_DIST] / result[RESULT_DEMO_POP]
 
     if beta !=0:
-        #add the distance_m column back in from dist_df
+        #add the distance column back in from dist_df
         #1) first make demographics a column, not an index
         demographic_by_res = demographic_df.reset_index([RESULT_DEMOGRAPHIC])
         #2) set index for results to ID_ORIG
-        distances = result_df[[DISTANCE_ID_ORIG, DISTANCE_DISTANCE_M]].set_index(DISTANCE_ID_ORIG)
+        distances = result_df[[DISTANCE_ID_ORIG, DISTANCE_DISTANCE]].set_index(DISTANCE_ID_ORIG)
         #3) merge on id_orig (index for both)
         demographics = demographic_by_res.merge(
             distances,
@@ -144,7 +147,7 @@ def demographic_summary(demographic_df: pd.DataFrame, result_df: pd.DataFrame, b
         )
 
         #add in a KP factor column
-        demographics[RESULT_KP_FACTOR] = math.e ** (-beta * alpha * demographics[DISTANCE_DISTANCE_M])
+        demographics[RESULT_KP_FACTOR] = math.e ** (-beta * alpha * demographics[DISTANCE_DISTANCE])
         #calculate the summand for the objective function
         demographics[RESULT_DEMO_RES_OBJ_SUMMAND] = demographics[RESULT_DEMO_POP] * demographics[RESULT_KP_FACTOR]
 
@@ -160,8 +163,8 @@ def demographic_summary(demographic_df: pd.DataFrame, result_df: pd.DataFrame, b
         #merge the datasets
         result = pd.concat([result[[DOMAIN_WEIGHTED_DIST, RESULT_AVG_DIST]], demographic_ede], axis=1)
 
-        #add source data back in
-        result[DISTANCE_SOURCE] = source_value[0]
+        #add distance_type back in
+        result[DISTANCE_DISTANCE_TYPE] = distance_type_value[0]
 
     return result
 
@@ -285,29 +288,23 @@ def write_results_bigquery(
             print(f'\nERROR: results for config set {config_set}, config {config_name} failed to write to db.')
 
 
-def _compute_kp_alpha(df: pd.DataFrame):
-    num = sum(x * y for x, y in zip(df[DISTANCE_TOTAL_POPULATION], df[DISTANCE_DISTANCE_M]))
-    den = sum(x * y * y for x, y in zip(df[DISTANCE_TOTAL_POPULATION], df[DISTANCE_DISTANCE_M]))
+def _compute_kp_alpha(population: pd.Series, distance: pd.Series) -> float:
+    num = sum(x * y for x, y in zip(population, distance))
+    den = sum(x * y * y for x, y in zip(population, distance))
 
     return num / den
 
 
-def compute_kp_score(
-    df: pd.DataFrame, beta: float,
-    *,
-    alpha: float=None,
-    population_column_name: str=DISTANCE_TOTAL_POPULATION,
-    distance_column_name: str=DISTANCE_DISTANCE_M
-):
-    distance_df = df[[population_column_name, distance_column_name]].copy()
-    distance_df.columns = [DISTANCE_TOTAL_POPULATION, DISTANCE_DISTANCE_M]
+def compute_kp_score(df: pd.DataFrame, beta: float, *, alpha: float=None):
+    population = df[DISTANCE_TOTAL_POPULATION]
+    distance = df[DISTANCE_DISTANCE]
 
     if beta == 0:
-        return (df.population*df.distance_m).sum() / df.population.sum()
+        return (population * distance).sum() / population.sum()
 
-    alpha = _compute_kp_alpha(distance_df) if not alpha else alpha
+    alpha = _compute_kp_alpha(population, distance) if not alpha else alpha
     kappa = alpha * beta
-    funky_sum = sum(x * math.exp(-kappa*y) for x, y in zip(df[DISTANCE_TOTAL_POPULATION], df[DISTANCE_DISTANCE_M]))
-    tot_pop = distance_df.population.sum()
+    funky_sum = sum(x * math.exp(-kappa*y) for x, y in zip(population, distance))
+    tot_pop = population.sum()
 
     return -math.log(funky_sum / tot_pop) / kappa

@@ -9,6 +9,7 @@ import sys
 from python.database.models import DrivingDistance
 from python.database.query import Query
 from python.database.imports import csv_to_bigquery, ImportResult, print_all_import_results
+from python.solver.constants import DISTANCE_SOURCE, DISTANCE_SOURCE_DRIVING
 
 from python.utils import is_int, log_date_prefix
 from python.utils.environments import Environment, load_env
@@ -29,7 +30,7 @@ def import_distances(
 ) -> ImportResult:
     column_renames = {}
     ignore_columns = ['id', 'V1']
-    add_columns = { 'driving_distance_set_id': driving_distance_set_id, 'source': 'driving distance' }
+    add_columns = { 'driving_distance_set_id': driving_distance_set_id, DISTANCE_SOURCE: DISTANCE_SOURCE_DRIVING }
 
     return csv_to_bigquery(
         environment=environment,

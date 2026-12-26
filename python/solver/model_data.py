@@ -465,7 +465,7 @@ def build_distance_data(
             axis=1,
         ) * 1000
 
-        distance_df[DISTANCE_SOURCE] = DISTANCE_SOURCE_HAVERSINE_DISTANCE
+        distance_df[DISTANCE_SOURCE] = DISTANCE_SOURCE_HAVERSINE
 
     # if log distance, modify the source and distance columns
     if log_distance:
@@ -521,7 +521,7 @@ def insert_driving_distances(
 
     combined_df = pd.merge(distance_df, driving_distances_df, on=[DISTANCE_ID_ORIG, DISTANCE_ID_DEST], how=PD_LEFT)
 
-    combined_df[DISTANCE_SOURCE] = DISTANCE_SOURCE_DRIVING_DISTANCE
+    combined_df[DISTANCE_SOURCE] = DISTANCE_SOURCE_DRIVING
     return combined_df
 
 
@@ -738,59 +738,63 @@ def filter_dest_type(distance_df: pd.DataFrame, year_list: list[str]):
 
 
 def apply_metric(config: PollingModelConfig, distance_df: pd.DataFrame) -> pd.DataFrame:
-    '''Alias the configured metric into the working distance_m column.
-
-    Only driving_time changes anything: the optimizer minimizes travel time by
-    reading the duration_s column through the existing distance_m column, so
-    the Kolm-Pollak math, penalties and results stay metric-agnostic. haversine
-    and driving_distance already live in distance_m and are returned unchanged.
-    The cached distance file is never mutated on disk (it holds meters in
-    distance_m and seconds in duration_s), so switching metric never
-    invalidates the cache.
+    '''Inplace, turn the cost indicated by the metric field in the config file 
+    into a distance column. (distance_m for haversine and driving_distance,
+    duration_s for driving_time). Everything after this reads the unique distance
+    column.
 
     Args:
         config: Model configuration providing the metric.
         distance_df: Loaded distance data.
 
     Returns:
-        The same DataFrame object with distance_m holding the selected metric.
-        driving_time aliases duration_s into distance_m in place; haversine and
-        driving_distance are returned unchanged. The frame is never copied, so
-        callers must not rely on the input's distance_m staying meters afterward.
+        The same DataFrame object, changed in place, with distance holding
+        the selected metric and no distance_m or duration_s column. source is 
+        replaced by distance_type, which names what distance holds
+        (e.g. 'log driving time').
 
     Raises:
-        ValueError: When a driving metric is requested and the column it reads
-            (duration_s for driving_time, distance_m for driving_distance) is
-            absent or blank on every row. A legacy driving set from before
-            duration existed has no duration_s column as a local file, and an
-            all-null duration_s column from the DB. The message names the cached
-            distance file, because a run reads it even when the source is newer.
+        ValueError: When the config has a driving metric either distance_m or 
+            duration_s is uniformly blank or missing. This guards against old data
+            from before driving_time was implemented -- these data would have no 
+            duration_s column as a local file, and an all-null duration_s column 
+            from the DB. The message names the cached distance file, because a
+            run reads it even when the source is newer.
     '''
-    if config.metric == METRIC_HAVERSINE:
-        # Haversine is computed from coordinates, not generated, so it has no column to check.
-        return distance_df
-
-    source_column_by_metric = {
+    column_by_metric = {
+        METRIC_HAVERSINE: DISTANCE_DISTANCE_M,
         METRIC_DRIVING_TIME: DISTANCE_DURATION_S,
         METRIC_DRIVING_DISTANCE: DISTANCE_DISTANCE_M,
     }
-    source_column = source_column_by_metric[config.metric]
-    if source_column not in distance_df.columns or distance_df[source_column].isna().all():
+    metric_column = column_by_metric[config.metric]
+    distance_type_by_metric = {
+        METRIC_HAVERSINE: DISTANCE_TYPE_HAVERSINE_DISTANCE,
+        METRIC_DRIVING_TIME: DISTANCE_TYPE_DRIVING_TIME,
+        METRIC_DRIVING_DISTANCE: DISTANCE_TYPE_DRIVING_DISTANCE,
+    }
+
+    # guard against old data from before driving_time was implemented
+    if config.metric != METRIC_HAVERSINE and (
+        metric_column not in distance_df.columns or distance_df[metric_column].isna().all()
+    ):
         cached_path = build_distance_file_path(
             config.census_year, config.location, config.driving, config.log_distance,
         )
         raise ValueError(
             f'The distance metric is {config.metric!r} but the associated data has no '
-            f'{source_column} values. Regenerate driving distances with distance and '
+            f'{metric_column} values. Regenerate driving distances with distance and '
             f'duration, or choose another metric. If you have already regenerated them, '
             f'delete the cached file {cached_path} and run again.'
         )
 
-    if config.metric == METRIC_DRIVING_TIME:
-        # Alias in place: a copy of the county-scale frame (several GB)
-        # has caused out-of-memory kills.
-        # Only distance_m is rewritten; the on-disk cache is untouched.
-        distance_df[DISTANCE_DISTANCE_M] = distance_df[DISTANCE_DURATION_S]
+    # Rename the metric column to distance and source to distance_type; drop the other metric columns
+    distance_df.rename(
+        columns={metric_column: DISTANCE_DISTANCE, DISTANCE_SOURCE: DISTANCE_DISTANCE_TYPE}, inplace=True,
+    )
+    distance_df.drop(columns=[DISTANCE_DISTANCE_M, DISTANCE_DURATION_S], errors='ignore', inplace=True)
+
+    log_prefix = DISTANCE_SOURCE_LOG_WITH_SPACE if config.log_distance else ''
+    distance_df[DISTANCE_DISTANCE_TYPE] = log_prefix + distance_type_by_metric[config.metric]
     return distance_df
 
 
@@ -849,25 +853,26 @@ def filter_distance_data(config: PollingModelConfig, distance_df: pd.DataFrame, 
         raise ValueError(f'Some id_orig has multiple associated populations from {config.config_file_path}')
 
     # Raise error if any distance is missing (null).
-    invalid_mask = pd.isnull(filtered_distance_df.distance_m)
+    invalid_mask = pd.isnull(filtered_distance_df[DISTANCE_DISTANCE])
     if invalid_mask.any():
-        # indicate destinations and origins lacking a valid driving distance
-        all_orig = set(filtered_distance_df.id_orig)
-        all_dest = set(filtered_distance_df.id_dest)
-        valid_df = filtered_distance_df[pd.notna(filtered_distance_df.distance_m)]
-        valid_orig = set(valid_df.id_orig)
-        valid_dest = set(valid_df.id_dest)
+        # indicate destinations and origins lacking a value, named by what distance holds
+        distance_type = filtered_distance_df[DISTANCE_DISTANCE_TYPE].iloc[0]
+        all_orig = set(filtered_distance_df[DISTANCE_ID_ORIG])
+        all_dest = set(filtered_distance_df[DISTANCE_ID_DEST])
+        valid_df = filtered_distance_df[~invalid_mask]
+        valid_orig = set(valid_df[DISTANCE_ID_ORIG])
+        valid_dest = set(valid_df[DISTANCE_ID_DEST])
         missing_origs = all_orig - valid_orig
         missing_dests = all_dest - valid_dest
         if len(missing_dests) > 0:
-            print(f'distances missing for {len(missing_dests)} destination(s): {missing_dests}')
+            print(f'{distance_type} missing for {len(missing_dests)} destination(s): {missing_dests}')
         if len(missing_origs) > 0:
-            print(f'distances missing for {len(missing_origs)} origin(s): {missing_origs}')
-        raise ValueError('Some distances are missing for current config setting.')
+            print(f'{distance_type} missing for {len(missing_origs)} origin(s): {missing_origs}')
+        raise ValueError(f'Some {distance_type} values are missing for the current config setting.')
 
     # Create other useful columns
     filtered_distance_df[DISTANCE_WEIGHTED_DIST] = (
-        filtered_distance_df[DISTANCE_TOTAL_POPULATION] * filtered_distance_df[DISTANCE_DISTANCE_M]
+        filtered_distance_df[DISTANCE_TOTAL_POPULATION] * filtered_distance_df[DISTANCE_DISTANCE]
     )
 
     return filtered_distance_df
@@ -877,14 +882,14 @@ def alpha_min(df: pd.DataFrame) -> float:
     ''' Finds the minimal distance to polling location '''
 
     min_df = df[
-        [DISTANCE_ID_ORIG, DISTANCE_DISTANCE_M, DISTANCE_TOTAL_POPULATION]
+        [DISTANCE_ID_ORIG, DISTANCE_DISTANCE, DISTANCE_TOTAL_POPULATION]
     ].groupby(DISTANCE_ID_ORIG).agg(PD_MIN)
 
     #find the square of the min distances
-    min_df[DISTANCE_DISTANCE_SQUARED] = min_df[DISTANCE_DISTANCE_M] * min_df[DISTANCE_DISTANCE_M]
+    min_df[DISTANCE_DISTANCE_SQUARED] = min_df[DISTANCE_DISTANCE] * min_df[DISTANCE_DISTANCE]
 
     #population weighted distances
-    distance_sum = sum(min_df[DISTANCE_TOTAL_POPULATION] * min_df[DISTANCE_DISTANCE_M])
+    distance_sum = sum(min_df[DISTANCE_TOTAL_POPULATION] * min_df[DISTANCE_DISTANCE])
 
     #population weighted distance squared
     distance_sq_sum = sum(min_df[DISTANCE_TOTAL_POPULATION] * min_df[DISTANCE_DISTANCE_SQUARED])

@@ -10,14 +10,17 @@ import pandas as pd
 import pytest
 
 from python.solver import model_data
-from python.solver.constants import DISTANCE_DISTANCE_M, DISTANCE_DURATION_S, DISTANCE_ID_ORIG, DISTANCE_ID_DEST
+from python.solver.constants import (
+    DISTANCE_DISTANCE, DISTANCE_DISTANCE_M, DISTANCE_DISTANCE_TYPE, DISTANCE_DURATION_S, DISTANCE_ID_ORIG,
+    DISTANCE_ID_DEST, DISTANCE_SOURCE,
+)
 from python.solver.model_config import PollingModelConfig
 from python.solver.model_data import _log_transform_metric_columns, apply_metric, insert_driving_distances
 
 from .constants import TESTING_POTENTIAL_LOCATIONS_PATH, TESTING_DRIVING_DISTANCES_PATH, TEST_LOCATION, MAP_SOURCE_DATE, TESTING_CONFIG_DRIVING
 
 
-def test_build_source_columns(location_df_with_driving):
+def test_build_distance_data_columns(location_df_with_driving):
     ''' Checks that the columns in the location_df_driving match the expected columns. '''
 
     expected_columns = [
@@ -36,11 +39,10 @@ def test_build_source_columns(location_df_with_driving):
     )
 
 
-def test_build_source_locations(testing_config_driving, location_df_with_driving):
-    ''' Calls build_source with driving distances and checks the locations are as expected. '''
+def test_build_distance_data_locations(testing_config_driving, location_df_with_driving):
+    ''' Calls build_distance_data with driving distances and checks the locations are as expected. '''
 
     potential_locations_df = model_data.load_potential_locations_csv(TESTING_POTENTIAL_LOCATIONS_PATH)
-    # location_df_with_driving = model_data.load_locations_csv(build_source_ouput_tmp_path)
 
     # Get the demographics block so we can get the expected GEO_IDs for id_orig
     demographics_block_df = model_data.get_demographics_block(
@@ -68,12 +70,12 @@ def test_build_source_locations(testing_config_driving, location_df_with_driving
     assert location_df_with_driving['orig_lon'].notna().all(), 'orig_lon should not have null values'
 
 
-def test_build_source_driving_distances(testing_config_driving, location_df_with_driving):
+def test_build_distance_data_driving_distances(testing_config_driving, location_df_with_driving):
     ''' Checks that the driving distances in location_df_driving match those in the driving distances CSV. '''
 
-    # Check that all location_df_driving sources are 'driving distance'
-    sources = location_df_with_driving['source'].unique().tolist()
-    assert sources == ['driving distance'], f'Unexpected sources found: {sources}'
+    # Check that all location_df_driving sources are 'driving'
+    sources = location_df_with_driving[DISTANCE_SOURCE].unique().tolist()
+    assert sources == ['driving'], f'Unexpected sources found: {sources}'
 
     driving_distances_df = model_data.get_csv_driving_distances(
         testing_config_driving.census_year,
@@ -111,13 +113,13 @@ def test_build_source_driving_distances(testing_config_driving, location_df_with
     assert not mismatches, \
         'Distance mismatches found for the following (id_orig, id_dest) pairs:\n' + '\n'.join(mismatches)
 
-def test_build_source_column_output(location_df_with_driving):
+def test_build_distance_data_column_output(location_df_with_driving):
     ''' Checks the distances in location_df_with_driving against those store in testing_driving_distances '''
 
     #read in driving distance data
     from_csv = model_data.load_driving_distances_csv(TESTING_DRIVING_DISTANCES_PATH)
 
-    # Select 'id_orig' and 'id_dest' and 'distance_m' from build source to compare
+    # Select 'id_orig' and 'id_dest' and 'distance_m' from build_distance_data to compare
     df = location_df_with_driving[['id_orig', 'id_dest', 'distance_m']]
 
     #merge for comparison
@@ -127,7 +129,13 @@ def test_build_source_column_output(location_df_with_driving):
 
     assert divergence.shape[0] == 0, (f'the following origin, destination pairs have differing distances in the test and stored dataframes: {divergence}')
 
+def _working_frame(config, distance_df):
+    '''The frame as filter_distance_data receives it: a copy, with the metric applied.'''
+    return apply_metric(config, distance_df.copy(deep=True))
+
+
 def test_clean_data(testing_config_driving, location_df_with_driving):
+    working_df = _working_frame(testing_config_driving, location_df_with_driving)
     bad_types_df = location_df_with_driving[location_df_with_driving['location_type'].isin(testing_config_driving.bad_types)]
     num_bad_types = len(bad_types_df)
     assert num_bad_types > 0, (
@@ -139,7 +147,7 @@ def test_clean_data(testing_config_driving, location_df_with_driving):
     print(driving_locations_results_dest_types)
 
     # Check that clean_data removes bad types when for_alpha is False
-    cleaned_data_df = model_data.filter_distance_data(testing_config_driving, location_df_with_driving, False)
+    cleaned_data_df = model_data.filter_distance_data(testing_config_driving, working_df, False)
     cleaned_data_bad_types_df = cleaned_data_df[cleaned_data_df['location_type'].isin(testing_config_driving.bad_types)]
     num_cleaned_bad_types = len(cleaned_data_bad_types_df)
 
@@ -148,7 +156,7 @@ def test_clean_data(testing_config_driving, location_df_with_driving):
     )
 
     # Check that clean_data with alpha set to true removes all location_types that contain 'Potential' or 'centroid'
-    cleaned_data_with_alpha_df = model_data.filter_distance_data(testing_config_driving, location_df_with_driving, True)
+    cleaned_data_with_alpha_df = model_data.filter_distance_data(testing_config_driving, working_df, True)
     unique_location_types = cleaned_data_with_alpha_df['location_type'].unique()
 
     assert not any('Potential' in s or 'centroid' in s for s in unique_location_types), (
@@ -185,20 +193,20 @@ def test_clean_data(testing_config_driving, location_df_with_driving):
 
 def test_filter_distance_data_allows_negative_distance(
         testing_config_driving, location_df_with_driving):
-    ''' A negative distance_m is a valid log value; filter must not reject it.
+    ''' A negative distance is a valid log value; filter must not reject it.
 
     Non-negativity is enforced on RAW values at ingestion
     (_reject_negative_metric_values); filter runs downstream of the log transform,
     where a negative is log(sub-1), not invalid data. See issue #295.
     '''
-    surviving = model_data.filter_distance_data(
-        testing_config_driving, location_df_with_driving, False)
+    working_df = _working_frame(testing_config_driving, location_df_with_driving)
+    surviving = model_data.filter_distance_data(testing_config_driving, working_df, False)
     orig = surviving.iloc[0][DISTANCE_ID_ORIG]
     dest = surviving.iloc[0][DISTANCE_ID_DEST]
 
-    poisoned = location_df_with_driving.copy(deep=True)
+    poisoned = working_df.copy(deep=True)
     cell = (poisoned[DISTANCE_ID_ORIG] == orig) & (poisoned[DISTANCE_ID_DEST] == dest)
-    poisoned.loc[cell, DISTANCE_DISTANCE_M] = -0.5
+    poisoned.loc[cell, DISTANCE_DISTANCE] = -0.5
 
     # Should not raise: a negative log-distance is legitimate.
     model_data.filter_distance_data(testing_config_driving, poisoned, False)
@@ -207,14 +215,14 @@ def test_filter_distance_data_allows_negative_distance(
 def test_filter_distance_data_allows_zero_distance(
         testing_config_driving, location_df_with_driving):
     ''' 0 is a legitimate same-point distance and must not raise. '''
-    surviving = model_data.filter_distance_data(
-        testing_config_driving, location_df_with_driving, False)
-    orig = surviving.iloc[0]['id_orig']
-    dest = surviving.iloc[0]['id_dest']
+    working_df = _working_frame(testing_config_driving, location_df_with_driving)
+    surviving = model_data.filter_distance_data(testing_config_driving, working_df, False)
+    orig = surviving.iloc[0][DISTANCE_ID_ORIG]
+    dest = surviving.iloc[0][DISTANCE_ID_DEST]
 
-    df = location_df_with_driving.copy(deep=True)
-    cell = (df['id_orig'] == orig) & (df['id_dest'] == dest)
-    df.loc[cell, 'distance_m'] = 0.0
+    df = working_df.copy(deep=True)
+    cell = (df[DISTANCE_ID_ORIG] == orig) & (df[DISTANCE_ID_DEST] == dest)
+    df.loc[cell, DISTANCE_DISTANCE] = 0.0
 
     # Should not raise.
     model_data.filter_distance_data(testing_config_driving, df, False)
@@ -296,8 +304,34 @@ def _driving_config(metric):
     return config
 
 
-def test_apply_metric_aliases_duration_for_driving_time():
+def test_filter_distance_data_names_the_distance_type_when_values_are_missing(location_df_with_driving, capsys):
+    '''A driving_time run with blank durations for one origin stops, and the messages say driving time.'''
     config = _driving_config('driving_time')
+    # The test driving file has no durations. Only which values are blank matters here, so copy distance_m.
+    df = location_df_with_driving.copy(deep=True)
+    df[DISTANCE_DURATION_S] = df[DISTANCE_DISTANCE_M]
+    surviving = model_data.filter_distance_data(config, _working_frame(config, df), False)
+    orig = surviving.iloc[0][DISTANCE_ID_ORIG]
+
+    df.loc[df[DISTANCE_ID_ORIG] == orig, DISTANCE_DURATION_S] = np.nan
+    working_df = apply_metric(config, df)
+
+    with pytest.raises(ValueError, match='Some driving time values are missing'):
+        model_data.filter_distance_data(config, working_df, False)
+    assert 'driving time missing for 1 origin(s)' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    'metric, expected_distance',
+    [
+        ('driving_time', [42.0]),
+        ('driving_distance', [100.0]),
+        ('haversine', [100.0]),
+    ],
+)
+def test_apply_metric_puts_the_metric_in_distance_and_drops_the_raw_columns(metric, expected_distance):
+    '''distance holds the metric's values; distance_m and duration_s are gone.'''
+    config = _driving_config(metric)
     df = pd.DataFrame({
         DISTANCE_ID_ORIG: ['a'], DISTANCE_ID_DEST: ['b'],
         DISTANCE_DISTANCE_M: [100.0], DISTANCE_DURATION_S: [42.0],
@@ -305,14 +339,39 @@ def test_apply_metric_aliases_duration_for_driving_time():
 
     result = apply_metric(config, df)
 
-    assert result[DISTANCE_DISTANCE_M].tolist() == [42.0]
+    assert result[DISTANCE_DISTANCE].tolist() == expected_distance
+    assert DISTANCE_DISTANCE_M not in result.columns
+    assert DISTANCE_DURATION_S not in result.columns
 
 
-def test_apply_metric_driving_time_aliases_in_place_without_copying():
+def test_apply_metric_keeps_the_column_position():
+    '''distance and distance_type take the places of the columns that they come from.'''
+    config = _driving_config('driving_distance')
+    df = pd.DataFrame({
+        DISTANCE_ID_ORIG: ['a'], DISTANCE_DISTANCE_M: [100.0], DISTANCE_SOURCE: ['driving'], DISTANCE_ID_DEST: ['b'],
+    })
+
+    result = apply_metric(config, df)
+
+    assert result.columns.tolist() == [DISTANCE_ID_ORIG, DISTANCE_DISTANCE, DISTANCE_DISTANCE_TYPE, DISTANCE_ID_DEST]
+
+
+def test_apply_metric_haversine_without_duration_column():
+    '''A haversine frame has no duration_s column; apply_metric still works.'''
+    config = _driving_config('haversine')
+    df = pd.DataFrame({DISTANCE_DISTANCE_M: [100.0], DISTANCE_SOURCE: ['haversine']})
+
+    result = apply_metric(config, df)
+
+    assert result.columns.tolist() == [DISTANCE_DISTANCE, DISTANCE_DISTANCE_TYPE]
+    assert result[DISTANCE_DISTANCE].tolist() == [100.0]
+
+
+def test_apply_metric_driving_time_changes_the_frame_in_place():
     # Regression: apply_metric must not deep-copy the (county-scale, multi-GB) distance
-    # frame just to alias one column. It aliases in place and returns the same object,
-    # matching the haversine/driving_distance branches. A full copy here stacked ~7 GB on
-    # top of the solver subprocess and OOM-killed county-scale driving_time runs.
+    # frame. It changes the frame in place and returns the same object. A full copy here
+    # stacked ~7 GB on top of the solver subprocess and OOM-killed county-scale
+    # driving_time runs.
     config = _driving_config('driving_time')
     df = pd.DataFrame({
         DISTANCE_ID_ORIG: ['a'], DISTANCE_ID_DEST: ['b'],
@@ -322,25 +381,32 @@ def test_apply_metric_driving_time_aliases_in_place_without_copying():
     result = apply_metric(config, df)
 
     assert result is df
-    assert df[DISTANCE_DISTANCE_M].tolist() == [42.0]
+    assert df[DISTANCE_DISTANCE].tolist() == [42.0]
 
 
-def test_apply_metric_noop_for_driving_distance():
-    config = _driving_config('driving_distance')
-    df = pd.DataFrame({DISTANCE_DISTANCE_M: [100.0], DISTANCE_DURATION_S: [42.0]})
+@pytest.mark.parametrize(
+    'metric, log_distance, built_source, expected_distance_type',
+    [
+        ('haversine', False, 'haversine', 'haversine distance'),
+        ('haversine', True, 'log haversine', 'log haversine distance'),
+        ('driving_distance', False, 'driving', 'driving distance'),
+        ('driving_distance', True, 'log driving', 'log driving distance'),
+        ('driving_time', False, 'driving', 'driving time'),
+        ('driving_time', True, 'log driving', 'log driving time'),
+    ],
+)
+def test_apply_metric_replaces_source_with_distance_type(metric, log_distance, built_source, expected_distance_type):
+    '''distance_type names what distance holds; source, which names the data set, is gone.'''
+    config = _driving_config(metric)
+    config.log_distance = log_distance
+    df = pd.DataFrame({
+        DISTANCE_DISTANCE_M: [100.0], DISTANCE_DURATION_S: [42.0], DISTANCE_SOURCE: [built_source],
+    })
 
     result = apply_metric(config, df)
 
-    assert result[DISTANCE_DISTANCE_M].tolist() == [100.0]
-
-
-def test_apply_metric_noop_for_haversine():
-    config = _driving_config('haversine')
-    df = pd.DataFrame({DISTANCE_DISTANCE_M: [100.0]})
-
-    result = apply_metric(config, df)
-
-    assert result[DISTANCE_DISTANCE_M].tolist() == [100.0]
+    assert result[DISTANCE_DISTANCE_TYPE].tolist() == [expected_distance_type]
+    assert DISTANCE_SOURCE not in result.columns
 
 
 def test_apply_metric_raises_when_duration_missing():
@@ -355,19 +421,19 @@ def test_apply_metric_raises_when_duration_missing():
 
 
 @pytest.mark.parametrize(
-    'metric, source_column, other_column',
+    'metric, metric_column, other_column',
     [
         ('driving_time', DISTANCE_DURATION_S, DISTANCE_DISTANCE_M),
         ('driving_distance', DISTANCE_DISTANCE_M, DISTANCE_DURATION_S),
     ],
 )
-def test_apply_metric_raises_when_source_column_is_all_blank(metric, source_column, other_column):
-    '''A driving metric whose source column is present but blank on every row
+def test_apply_metric_raises_when_metric_column_is_all_blank(metric, metric_column, other_column):
+    '''A driving metric whose metric column is present but blank on every row
     raises the same error as a missing column, naming that column.'''
     config = _driving_config(metric)
-    df = pd.DataFrame({source_column: [np.nan, np.nan], other_column: [100.0, 200.0]})
+    df = pd.DataFrame({metric_column: [np.nan, np.nan], other_column: [100.0, 200.0]})
 
-    with pytest.raises(ValueError, match=source_column):
+    with pytest.raises(ValueError, match=metric_column):
         apply_metric(config, df)
 
 
@@ -394,27 +460,27 @@ def test_apply_metric_raises_when_distance_missing_for_driving_distance():
         apply_metric(config, df)
 
 
-def test_apply_metric_accepts_source_column_with_some_blanks():
-    '''A source column with some blank rows passes; filter_distance_data reports those rows.'''
+def test_apply_metric_accepts_metric_column_with_some_blanks():
+    '''A metric column with some blank rows passes; filter_distance_data reports those rows.'''
     config = _driving_config('driving_time')
     df = pd.DataFrame({DISTANCE_DISTANCE_M: [100.0, 200.0], DISTANCE_DURATION_S: [42.0, np.nan]})
 
     result = apply_metric(config, df)
 
-    assert result[DISTANCE_DISTANCE_M].tolist()[0] == 42.0
+    assert result[DISTANCE_DISTANCE].tolist()[0] == 42.0
 
 
-def test_driving_time_aliases_log_transformed_duration():
+def test_driving_time_uses_log_transformed_duration():
     # With log_distance on, the build log-transforms duration_s; a driving_time run
     # must then optimize on log(duration), not raw seconds. This locks the
-    # composition of the build transform and the solve-time alias.
+    # composition of the build transform and apply_metric.
     config = _driving_config('driving_time')
     df = pd.DataFrame({DISTANCE_DISTANCE_M: [100.0], DISTANCE_DURATION_S: [50.0]})
 
     logged_df = _log_transform_metric_columns(df.copy(deep=True))
     result = apply_metric(config, logged_df)
 
-    assert result[DISTANCE_DISTANCE_M].tolist() == [np.log(50.0)]
+    assert result[DISTANCE_DISTANCE].tolist() == [np.log(50.0)]
 
 
 def test_insert_driving_distances_carries_duration_s():

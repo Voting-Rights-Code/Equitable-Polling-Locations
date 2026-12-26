@@ -114,7 +114,7 @@ separate ticket on the Monongalia epic (#403).
    first. Generate the configs from the step 1 template, import them with the
    potential locations and driving distances, and run `model_run_db_cli`. The July 13
    results use the old `distance_m` name, so they go stale at step 7. Keep the
-   template's `limits_gap: 0.02` (decided 2026-12-06).
+   template's `limits_gap: 0.02` (decided 2026-12-06). Do not migrate prod until this epic and delivery/Monongalia_County are both ready to go to dev.
 9. **This epic → `dev`**, with a merge commit. Delete this file first.
 10. **Close the tickets** listed under "Tickets to close by hand".
 

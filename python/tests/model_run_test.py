@@ -10,6 +10,7 @@ import pandas as pd
 import os
 
 from python.solver import model_factory
+from python.solver.constants import DISTANCE_WEIGHTED_DIST, RESULT_KP_FACTOR
 from python.solver.model_run import ModelRun
 from python.tests.constants import TEST_KP_FACTOR, TESTING_RESULTS_DIR
 
@@ -108,6 +109,14 @@ def test_capacity(polling_model, clean_distances_df, total_population, testing_c
     assert all(dest_pop_df.population <=(testing_config_base.capacity*total_population/testing_config_base.precincts_open))
 
 
+def test_result_df_has_no_weighted_dist_or_kp_factor(testing_config_base):
+    '''The results drop weighted_dist and kp_factor, which only the solver uses.'''
+    model_run = ModelRun(testing_config_base)
+
+    assert DISTANCE_WEIGHTED_DIST not in model_run.result_df.columns
+    assert RESULT_KP_FACTOR not in model_run.result_df.columns
+
+
 def test_result_df(testing_config_base):
     # test that the result_df is correct
     model_run = ModelRun(testing_config_base)
@@ -117,14 +126,6 @@ def test_result_df(testing_config_base):
     file_result_data = pd.read_csv(os.path.join(TESTING_RESULTS_DIR, file_name), index_col = 0)
     #convert ints to str for consistency
     file_result_data['id_orig'] = file_result_data['id_orig'].astype(str)
-    #round to rid floating point errors
-    test_result_data['weighted_dist'] = test_result_data['weighted_dist'].round(9)
-    file_result_data['weighted_dist'] = file_result_data['weighted_dist'].round(9)
-    # kp_factor goes through libm pow, which is not bit-identical across CPU
-    # architectures (aarch64 vs x86_64 glibc differ by 1-2 ULPs). Round like
-    # the other float columns so the baseline is portable across platforms.
-    test_result_data['kp_factor'] = test_result_data['kp_factor'].round(9)
-    file_result_data['kp_factor'] = file_result_data['kp_factor'].round(9)
 
     pd.testing.assert_frame_equal(left=test_result_data, right=file_result_data, check_exact=True)
 

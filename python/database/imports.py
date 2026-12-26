@@ -11,6 +11,10 @@ import pandas as pd
 import sqlalchemy
 from sqlalchemy import inspect
 
+# Must load python.solver before the models below.
+# Else, importing the package fails with a circular import
+# (models -> solver -> query -> models).
+# pylint: disable-next=unused-import
 from python.solver.model_config import PollingModelConfig
 from python.utils.environments import Environment
 from python import utils

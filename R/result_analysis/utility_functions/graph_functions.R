@@ -92,7 +92,7 @@ scale_distance_columns <- function(dt, metric_labels = METRIC_LABELS){
 	#rename columns
 	scale_lookup <- setNames(metric_labels$scale, metric_labels$metric)
 	#identify distance columns
-	distance_cols <- intersect(c('distance_m', 'weighted_dist', 'avg_dist', 'y_EDE'), names(dt))
+	distance_cols <- intersect(c('distance', 'weighted_dist', 'avg_dist', 'y_EDE'), names(dt))
 	#if they exist, scale them
 	if (length(distance_cols) > 0){
 		dt[ , (distance_cols) := lapply(.SD, function(x) x * scale_lookup[metric]), .SDcols = distance_cols]
@@ -218,6 +218,30 @@ order_descriptors <- function(df, descriptor_dict){
 ######
 
 
+#give results files written before #307 the new column names, so that old runs load without a rerun.
+#distance_m already holds what distance holds. The results table also drops weighted_dist, kp_factor and duration_s;
+#the three summary tables keep their own weighted_dist.
+#assign_descriptor_to_result corrects the distance_type label of old driving_time runs.
+rename_old_result_columns <- function(dt_list, file_path, result_type){
+	old_names <- c('distance_m', 'source')
+	new_names <- c('distance', 'distance_type')
+	is_old <- vapply(dt_list, function(dt){any(old_names %in% names(dt))}, logical(1))
+	if (!any(is_old)){
+		return(dt_list)
+	}
+	warning(paste0('These results files use the old column names. distance_m is read as distance, and source as distance_type: ',
+				   paste(file_path[is_old], collapse = ', ')))
+	dt_list[is_old] <- lapply(dt_list[is_old], function(dt){
+		setnames(dt, old_names, new_names, skip_absent = TRUE)
+		drop_cols <- intersect(c('weighted_dist', 'kp_factor', 'duration_s'), names(dt))
+		if (result_type == 'results' && length(drop_cols) > 0){
+			dt[ , (drop_cols) := NULL]
+		}
+		return(dt)
+	})
+	return(dt_list)
+}
+
 load_results_from_csv <-function(config_dt, result_type){
 	#select which results we want
 	#TODO: Check that this works for multiple locations
@@ -241,10 +265,11 @@ load_results_from_csv <-function(config_dt, result_type){
 	#read data, add config_set and config_name columns
 	#note, this needs a local function
 	dt_list <- lapply(file_path, fread)
+	dt_list <- rename_old_result_columns(dt_list, file_path, result_type)
 	dt_list_appended <- mapply(function(data, list_name){data[, config_name:=list_name][ , config_set := config_folder][ , location := location]}, dt_list, names(dt_list), SIMPLIFY = FALSE)
 	
-	#combine into one df
-	big_dt <- do.call(rbind, dt_list_appended)
+	#combine into one df; match columns by name, because old and new files order them differently
+	big_dt <- rbindlist(dt_list_appended, use.names = TRUE)
 	return(big_dt)
 }
 
@@ -304,6 +329,11 @@ assign_descriptor_to_result<- function(config_dt, result_type, field_of_interest
 	
 	#merge output and descriptor data
 	complete_dt <- merge(vary_dt, result_type_dt, by = c('config_name'))
+
+	#results from before #307 label driving_time runs 'driving distance'; no-op on newer results
+	if ('distance_type' %in% names(complete_dt)){
+		complete_dt[metric == 'driving_time', distance_type := sub('driving distance', 'driving time', distance_type, fixed = TRUE)]
+	}
 
 	#change to custom descriptors if desired
 	complete_dt <- change_descriptors(complete_dt, descriptor_dict)

@@ -37,12 +37,12 @@ Use scratch datasets when testing and developing new fields or features in the d
         * Data location: Select us-east4 (N. Virginia).
     1. Under the Advanced options.
         * Default table expiration: Check the box for "Enable table expiration" and set the default to 100 days. This automatically cleans up old tables to save on storage costs.
-        * Find the Time travel window setting and change it from 7 days to 0. This disables data recovery for deleted or modified data, which reduces storage costs.
+        * Find the Time travel window setting and change it from 7 days to 2 (minimum allowed). This shortens the window for recovering deleted or modified data to 2 days, which reduces storage costs.
     1. Finalize: Click Create dataset. You can now create and test tables within your personal scratch dataset.
-1. Initialize your new database by running migrations on it to create all the expected tables.
+1. Add your new scratch dataset as an environment in `settings.yaml`. See `settings_example.yaml` for the format. Alembic reads this file to find the dataset, so do this step first.
+1. Create the tables in the new dataset:
     1. Initialize your environment, if necessary: ```conda activate equitable-polls```
-    1. Run alembic: ```alembic upgrade head```
-1. Add your new scratch dataset as an environment in `settings.yaml`. See `settings_example.yaml` for the format.
+    1. Run alembic: ```alembic upgrade head```. When prompted, enter the name of your new environment from `settings.yaml`.
 
 ## Writing model run output to the database
 
@@ -251,6 +251,38 @@ Alembic will manage the changes needed for adding new database tables.
 7. Commit your changes in `.../models` and the added files in `.../alembic/versions` to git as appropriate
 
 [See alembic documentation](https://alembic.sqlalchemy.org/en/latest/tutorial.html) for more information on migration management and command line options, including how to downgrade the database.
+
+## Renaming a column or table
+
+Write a rename migration by hand. Do not use `--autogenerate` for it.
+
+> **CAUTION:** `alembic revision --autogenerate` compares the names in the models with the names in the database. It cannot detect a rename. It writes a drop of the old column and an add of a new, empty column. If you run that migration, the data in the old column is deleted.
+
+**NOTE:** Development and code changes involving updates to the database should be tested in scratch datasets, and only applied to the `equitable_polling_locations_prod` dataset after a code review and merge has been accepted.
+
+1. Rename the column or table in the SQLAlchemy model in the `.../models` directory.
+2. Activate conda `$ conda activate equitable-polls` (see earlier instructions)
+3. Create an empty migration file: `$ alembic revision -m "A SMALL DESCRIPTION OF YOUR CHANGES HERE"`. Without `--autogenerate`, this does not connect to the database.
+4. In the new file, write each rename as an `ALTER TABLE` statement in `op.execute`. Use one statement for each column. The migration tests read only the first rename in each statement.
+
+    ```python
+    def upgrade() -> None:
+        config = op.get_context().config
+        db_dataset = config.get_main_option('DB_DATASET')
+
+        op.execute(
+            f'ALTER TABLE `{db_dataset}.results` '
+            f'RENAME COLUMN `distance_m` TO `distance`'
+        )
+    ```
+
+    Write `downgrade()` with the same statements, in the reverse order and with the names swapped.
+5. When a migration renames both a column and its table, rename the column first. In the other order, BigQuery does not rename the column, and it gives no error.
+6. Run the migration tests: `$ pytest python/tests/migration_schema_test.py`. They check each rename against the columns that exist at that point in the migration chain.
+7. Upgrade your scratch database `$ alembic upgrade head`
+8. Commit your changes in `.../models` and the added files in `.../alembic/versions` to git as appropriate
+
+Examples: `025192210ae9_rename_polling_locations_to_distance_.py` renames a column and a table. `051f20a2dd9c_rename_result_distance_and_distance_type.py` renames five columns in four tables.
 
 
 
