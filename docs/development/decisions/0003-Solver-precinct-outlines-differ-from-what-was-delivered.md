@@ -139,6 +139,9 @@ Potentially affected delivered artifacts, all tracked under
 `20_min_optimized_distance_heat_map.png`, and
 `20_min_total_population_optimized_distance_heat_map.png`.
 
+Update, 2026-12-26: these files are no longer tracked in git. The delivered versions are in
+the bucket. See "What was delivered" in `docs/one_off_analyses/precinct_analysis.md`.
+
 The as-provided precinct maps from Step 6 are untouched — that pipeline never did a spatial
 unpopulated block assignment, so it never had this problem.
 

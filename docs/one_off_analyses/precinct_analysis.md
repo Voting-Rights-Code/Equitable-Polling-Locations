@@ -89,11 +89,23 @@ With every block assigned to a polling location, we flag the far blocks under bo
 | Flagged precincts | 4 map layers of uncertain block assignments and odd precincts, from step 1 | The review in steps 1 to 3 |
 | Long drive routes | The driving route for each populated block that is more than 30 minutes from its polling location | Where the longest drives go |
 
+The files are in the bucket `equitable-polling-analysis`, under `precinct-distance-analyses/Monongalia_County_WV_precinct_analysis/`:
+
+| Folder | What it is |
+|---|---|
+| `distance_analysis/20260716-224324/` | First delivery of the distance analysis |
+| `distance_analysis/20260727-012326/` | Second delivery. The maps have the changes that the county asked for, and the long drive routes are added. The numbers are the same as in the first delivery. |
+| `distance_analysis/20260731-054510/` | Corrected after the second delivery, and not sent to the county. Under the model's assignment, 634 blocks with no population have a different polling location. Nothing changes for a block with population. |
+| `flagged_precincts/20260716-224324/` | The flagged precincts, as delivered. This version has 3 of the 4 layers. |
+| `flagged_precincts/20260731-054510/` | A later version, not sent to the county. It adds the fourth layer, `flagged_unassigned_populated_blocks.gpkg`. |
+
+We uploaded these files by hand on 2026-12-26. Each folder name is the time, in UTC, of the git commit that the files come from. The manifest in each folder was written by hand, and names that commit.
+
 ### Single deliveries
 
 | Delivery | What it asked | Bucket path |
 |---|---|---|
-| Image of precincts 2, A and B | How precinct 2 relates to 2A, 2B, A and B, so that we could decide the split and the drops in step 3 | Not uploaded yet. It goes to `precinct-distance-analyses/Monongalia_County_WV_precinct_analysis/precinct_2_a_b_split/<datestamp>/`. Replace this with the full path after the upload. |
+| Image of precincts 2, A and B | How precinct 2 relates to 2A, 2B, A and B, so that we could decide the split and the drops in step 3 | `precinct-distance-analyses/Monongalia_County_WV_precinct_analysis/precinct_2_a_b_split/20260713-020031/precinct_2_a_b_split.png` |
 
 ## To run it again
 
@@ -177,8 +189,8 @@ The scripts write every output to `precinct_analysis_outputs/Monongalia_County_W
 | `long_drive_time_routes.geojson` | Step 8 | The route of each populated block that is more than 30 minutes from its polling location | | Long drive routes |
 | `precinct_2_a_b_split.png` | The precinct 2, A and B script | Precincts 2, A and B from the state map | | Single delivery |
 
-The outputs in this folder are also in git today. After their upload is checked, the precinct uploads ticket (#340) stops tracking them, except `location_precinct_mismatches.csv` and `precinct_polling_location_crosswalk.csv`. Those two stay in git, in this folder, because they record decisions that a person made. Another county follows the same pattern.
+Git ignores the outputs in this folder, except `location_precinct_mismatches.csv` and `precinct_polling_location_crosswalk.csv`. Those two stay in git because they record decisions that a person made. The same rule applies to every county. The delivered outputs are in the bucket: see [What was delivered](#what-was-delivered).
 
 ### Where the deliveries go
 
-`extract_precincts.r` uploads the distance analysis to `equitable-polling-analysis/precinct-distance-analyses/Monongalia_County_WV_precinct_analysis/distance_analysis/<datestamp>/`. The flagged precincts and the long drive routes have no upload step yet; the precinct uploads ticket (#340) adds them. The precinct 2, A and B image is uploaded by hand, and its bucket path is recorded in [Single deliveries](#single-deliveries).
+`extract_precincts.r` uploads the distance analysis to `equitable-polling-analysis/precinct-distance-analyses/Monongalia_County_WV_precinct_analysis/distance_analysis/<datestamp>/`. No script uploads the flagged precincts, the long drive routes or the precinct 2, A and B image. Upload them by hand, and record their bucket paths in [What was delivered](#what-was-delivered).
