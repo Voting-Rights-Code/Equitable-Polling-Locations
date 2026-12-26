@@ -142,9 +142,9 @@ These files come from outside the analysis. The files that one step writes and a
 | Census block groups | `datasets/census/tiger/Monongalia_County_WV/` | census pull, below | Step 7, for the density graphs |
 | Census table P3 | `datasets/census/redistricting/Monongalia_County_WV/` | census pull, below | Steps 1 and 7 |
 | Census table P4 | `datasets/census/redistricting/Monongalia_County_WV/` | census pull, below | Step 7 |
-| Potential locations | `datasets/polling/Monongalia_County_WV/` | git, until the DB-inputs ticket (#379) | Steps 7 and 8 |
-| Driving distances | `datasets/driving/Monongalia_County_WV/` | git, until #379 | Step 7 |
-| Optimization results | `datasets/results/Monongalia_County_WV_results/` | git, until #379 | Step 7 |
+| Potential locations | `datasets/polling/Monongalia_County_WV/` | git | Steps 7 and 8 |
+| Driving distances | `datasets/driving/Monongalia_County_WV/` | git | Step 7 |
+| Optimization results | `datasets/results/Monongalia_County_WV_results/` | git | Step 7 |
 | Model config | `datasets/configs/Monongalia_County_WV_driving_original_configs/Monongalia_County_WV_metric_driving_time.yaml` | not in git | Step 8, for the location and census year only |
 
 A county's own precinct file goes in `datasets/precincts/<LOCATION>/`, as `Precincts_by_Location.csv` does for Monongalia.
