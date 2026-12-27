@@ -89,6 +89,7 @@ From the project root, run the model. There are two command line options, one to
 * config_set and config_name refer to the fields in the config data.
     * To run all the config_names associated to a config_set, just enter the config_set
 * To write files locally while using `model_run_db_cli`, use the flag `-o csv`
+* `--allow-uncommitted` (only `model_run_db_cli`) = Write to the database from code that is not committed. Use it for writes to scratch DBs only. Without this, a run in the database records the git commit of its code, and stops immediately if a file in `python/` has uncommitted changes. With this flag the run continues, and the recorded commit hash ends in `-uncommitted`.
 * `-v` / `--verbose` for extra logging. Stackable: `-v` for verbose output, `-vv` to also enable function timers.
 * `-L` / `--logdir` to specify the log file directory (default: `./logs`). When running concurrently (`-c > 1`), logs go to files only to avoid interleaved output.
 

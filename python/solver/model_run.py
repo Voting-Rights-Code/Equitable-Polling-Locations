@@ -215,12 +215,17 @@ class ModelRun():
         )
 
 
-    def write_results_db(self):
-        ''' Writes the model run results to the database configured in the environment specified in the config. '''
+    def write_results_db(self, commit_hash: str):
+        '''Writes the model run results to the database configured in the environment specified in the config.
+
+        Args:
+            commit_hash: The commit to record for this run, from python.utils.git_commit.get_run_commit_hash.
+        '''
         write_results_bigquery(
             config=self._config,
             query=self._query,
             distance_data_set_id=self.run_setup.distance_data_set_id,
+            commit_hash=commit_hash,
             result_df=self.result_df,
             demographic_prec=self.demographic_prec,
             demographic_res=self.demographic_res,

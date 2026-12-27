@@ -28,6 +28,7 @@ from python import utils
 from python.solver.constants import DATA_SOURCE_DB
 from python.utils.directory_constants import DEFAULT_LOG_DIR, RESULTS_FOLDER_NAME
 from python.utils.environments import load_env, Environment
+from python.utils.git_commit import CommitHashError, get_run_commit_hash
 
 DEFAULT_MULTI_PROCESS_CONCURRENT = 1
 
@@ -116,8 +117,18 @@ def run_config(
     log: bool=False,
     outtype: Literal['db', 'csv']=OUT_TYPE_DB,
     verbose=False,
+    *,
+    commit_hash: str | None,
 ):
-    ''' run a config file '''
+    '''Run one config and write its results.
+
+    Args:
+        config: The config to run.
+        log: If True, print the progress of the run.
+        outtype: Where the results go, the database or local CSV files.
+        verbose: If True, print when the run starts and finishes.
+        commit_hash: The commit to record in the database. None for CSV output, which records no commit.
+    '''
 
     config_info = f'{config.db_id} {config.config_set}/{config.config_name}'
 
@@ -132,7 +143,7 @@ def run_config(
     model_run = ModelRun(config, log)
 
     if outtype == OUT_TYPE_DB:
-        model_run.write_results_db()
+        model_run.write_results_db(commit_hash)
     else:
         model_run.write_results_csv()
 
@@ -147,6 +158,16 @@ def main(args: argparse.Namespace):
     verbose = args.verbose > 0
 
     outtype = args.outtype
+
+    # Read the commit first: a solver run can take hours, and the files can change during it.
+    commit_hash = None
+    if outtype == OUT_TYPE_DB:
+        try:
+            commit_hash = get_run_commit_hash(allow_uncommitted=args.allow_uncommitted)
+        except CommitHashError as error:
+            print(error)
+            sys.exit(1)
+
     # Always load the environment — configs are fetched from the DB regardless
     # of output type, so Query() always needs a valid environment.
     environment = load_env(args.environment)
@@ -168,6 +189,7 @@ def main(args: argparse.Namespace):
             log=True,
             outtype=outtype,
             verbose=verbose,
+            commit_hash=commit_hash,
         )
 
         # pylint: disable-next=line-too-long
@@ -187,7 +209,7 @@ def main(args: argparse.Namespace):
 
         for config_file in configs:
             print(f'Running config: {config_file.db_id} {config_file.config_set}/{config_file.config_name}')
-            run_config(config_file, True, outtype, verbose)
+            run_config(config_file, True, outtype, verbose, commit_hash=commit_hash)
             if verbose:
                 print('--------------------------------------------------------------------------------')
 
@@ -245,6 +267,11 @@ Examples:
         # pylint: disable-next=line-too-long
         help = f'Output location, one of "{OUT_TYPE_DB}" (database) or "{OUT_TYPE_CSV}" (local CSV)',
     )
-
+    parser.add_argument(
+        '--allow-uncommitted',
+        action='store_true',
+        help='For scratch databases only. Write to the database even if files in python/ have uncommitted ' +
+            'changes, and mark the recorded commit hash with "-uncommitted".',
+    )
 
     main(parser.parse_args())

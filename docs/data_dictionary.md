@@ -52,7 +52,7 @@ Records each execution of the optimization model against a config. A config may 
 | model_config_id | STRING(40) | REQUIRED | Foreign key to `model_configs.id`. The config this run was executed against. |
 | distance_data_set_id | STRING(36) | NULLABLE | Foreign key to `distance_data_sets.id`. The distance data used for this run. |
 | username | STRING(256) | NULLABLE | Username of the person who executed this run. |
-| commit_hash | STRING(256) | NULLABLE | Git commit hash of the codebase at the time of this run. |
+| commit_hash | STRING(256) | NULLABLE | Git commit hash of the codebase at the time of this run. It ends in `-uncommitted` if files in `python/` had uncommitted changes. Empty for imported runs, and for runs made before this value was recorded. |
 | created_at | DATETIME | REQUIRED | Timestamp when this run was created (UTC). |
 | success | BOOLEAN | REQUIRED | True if this run completed successfully. Only successful runs appear in views. Default: false. |
 
