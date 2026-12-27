@@ -1,7 +1,7 @@
 #!/usr/bin/env Rscript
 #
 # Check that read_result_data loads results files, old and new, with the
-# column names from #307: distance and distance_type.
+# new driving time metric column names: distance and distance_type.
 #
 # Run manually from the repository root, inside the dev container:
 #   Rscript R/tests/read_result_data_check.R

@@ -218,8 +218,9 @@ order_descriptors <- function(df, descriptor_dict){
 ######
 
 
-#give results files written before #307 the new column names, so that old runs load without a rerun.
-#distance_m already holds what distance holds. The results table also drops weighted_dist, kp_factor and duration_s;
+#give results files written before driving time metric feature the new column names, 
+#so that old runs load without a rerun. Distance_m already holds what distance holds. 
+#The results table also drops weighted_dist, kp_factor and duration_s;
 #the three summary tables keep their own weighted_dist.
 #assign_descriptor_to_result corrects the distance_type label of old driving_time runs.
 rename_old_result_columns <- function(dt_list, file_path, result_type){
@@ -330,7 +331,8 @@ assign_descriptor_to_result<- function(config_dt, result_type, field_of_interest
 	#merge output and descriptor data
 	complete_dt <- merge(vary_dt, result_type_dt, by = c('config_name'))
 
-	#results from before #307 label driving_time runs 'driving distance'; no-op on newer results
+	#results from before driving time metric work label driving_time runs 'driving distance'; 
+	#no-op on newer results
 	if ('distance_type' %in% names(complete_dt)){
 		complete_dt[metric == 'driving_time', distance_type := sub('driving distance', 'driving time', distance_type, fixed = TRUE)]
 	}
