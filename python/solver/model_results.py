@@ -197,6 +197,7 @@ def write_results_bigquery(
     config: PollingModelConfig,
     query: Query,
     distance_data_set_id: str,
+    username: str,
     commit_hash: str,
     result_df: pd.DataFrame,
     demographic_prec: pd.DataFrame,
@@ -206,7 +207,7 @@ def write_results_bigquery(
 ):
     '''
     Write result, demographic_prec, demographic_res and demographic_ede to BigQuery SQL tables.
-    The new model_runs row records commit_hash, from python.utils.git_commit.get_run_commit_hash.
+    The new model_runs row records username and commit_hash, from python.utils.git_commit.
     '''
 
     environment = config.environment
@@ -237,11 +238,10 @@ def write_results_bigquery(
             print(f'  demographic_res size: {demographic_res.shape}')
             print(f'  demographic_ede size: {demographic_ede.shape}')
 
-        # TODO Add user
         model_run = query.create_model_run(
             model_config_id=model_config_id,
             distance_data_set_id=distance_data_set_id,
-            username='',
+            username=username,
             commit_hash=commit_hash,
             created_at=current_time_utc(),
         )

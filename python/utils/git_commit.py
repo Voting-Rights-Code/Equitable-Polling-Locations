@@ -1,4 +1,4 @@
-''' Finds the git commit to record for a model run. '''
+''' Finds the git commit and the git user name to record for a model run. '''
 
 import subprocess
 
@@ -14,8 +14,8 @@ UNCOMMITTED_SUFFIX = '-uncommitted'
 ''' Added to the hash of a run whose code does not match the commit. '''
 
 
-class CommitHashError(RuntimeError):
-    ''' The commit of a run cannot be recorded, or would not match the code of the run. '''
+class RunRecordError(RuntimeError):
+    ''' The commit or the username of a run is not known, or the commit would not match the code of the run. '''
 
 
 def _run_git(repo_root: str, *git_args: str) -> str:
@@ -29,7 +29,7 @@ def _run_git(repo_root: str, *git_args: str) -> str:
         What git printed, without the line end after the last line.
 
     Raises:
-        CommitHashError: If git is not installed, or gives an error.
+        RunRecordError: If git is not installed, or gives an error.
     '''
     # Git refuses to read a repository that another user owns. That is the case in the
     # new container that run.py starts, where the project folder can belong to root.
@@ -37,10 +37,12 @@ def _run_git(repo_root: str, *git_args: str) -> str:
     try:
         result = subprocess.run(command, capture_output=True, text=True, check=False)
     except FileNotFoundError as error:
-        raise CommitHashError('Cannot read the commit of this run: git is not installed.') from error
+        raise RunRecordError('Cannot record who made this run and from which commit: git is not installed.') from error
 
     if result.returncode != 0:
-        raise CommitHashError(f'Cannot read the commit of this run. Git says:\n{result.stderr.strip()}')
+        raise RunRecordError(
+            f'Cannot record who made this run and from which commit. Git says:\n{result.stderr.strip()}'
+        )
 
     return result.stdout.rstrip('\n')
 
@@ -60,7 +62,7 @@ def get_run_commit_hash(allow_uncommitted: bool=False, repo_root: str=PROJECT_RO
         The full hash of the current commit, with UNCOMMITTED_SUFFIX if it applies.
 
     Raises:
-        CommitHashError: If there are uncommitted changes that are not allowed, or if
+        RunRecordError: If there are uncommitted changes that are not allowed, or if
             git cannot answer.
     '''
     commit_hash = _run_git(repo_root, 'rev-parse', 'HEAD')
@@ -73,10 +75,36 @@ def get_run_commit_hash(allow_uncommitted: bool=False, repo_root: str=PROJECT_RO
         return commit_hash
 
     if not allow_uncommitted:
-        raise CommitHashError(
+        raise RunRecordError(
             f'These files in {CODE_FOLDER}/ have uncommitted changes:\n{uncommitted_changes}\n'
             'Commit them, so that the database records the code of this run. To test code that is not committed, '
             'use -o csv to write local files, or --allow-uncommitted to write to a scratch database.'
         )
 
     return commit_hash + UNCOMMITTED_SUFFIX
+
+
+def get_run_username(repo_root: str=PROJECT_ROOT_DIR) -> str:
+    '''Return the name of the person who makes a model run: the git user.name.
+
+    The operating system user is not useful, because it is vscode for every person in the container.
+
+    Args:
+        repo_root: The root folder of the repository.
+
+    Returns:
+        The git user.name, as it is set. Git does not check that it is a GitHub handle.
+
+    Raises:
+        RunRecordError: If the name is missing or blank, or if git cannot answer.
+    '''
+    # Without --default, git gives an error with no message when the name is missing.
+    username = _run_git(repo_root, 'config', '--default', '', '--get', 'user.name').strip()
+
+    if not username:
+        raise RunRecordError(
+            'Cannot record who made this run: git has no user name. Set it one time in the project folder:\n'
+            '    git config user.name "your-github-handle"'
+        )
+
+    return username

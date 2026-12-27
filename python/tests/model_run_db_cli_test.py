@@ -9,7 +9,7 @@ import pytest
 from python.scripts import model_run_db_cli
 from python.solver import model_results
 from python.solver.model_run import ModelRun
-from python.utils.git_commit import CommitHashError
+from python.utils.git_commit import RunRecordError
 
 CONFIG_SET = 'test_set'
 
@@ -84,6 +84,7 @@ def test_main_exits_before_any_run_when_a_config_is_invalid(monkeypatch, tmp_pat
 
 
 COMMIT_HASH = 'a' * 40
+USERNAME = 'test_user'
 
 
 class _FakePool:
@@ -113,26 +114,28 @@ def _main_args(tmp_path, **changes) -> argparse.Namespace:
 
 @pytest.fixture(name='recorded_runs')
 def fixture_recorded_runs(monkeypatch):
-    ''' Replace the database and the solver in main, and return the commit hash of each run. '''
+    ''' Replace git, the database and the solver in main, and return the username and commit hash of each run. '''
     config = SimpleNamespace(db_id='id_1', config_set=CONFIG_SET, config_name='good_1')
-    commit_hashes = []
+    runs = []
 
-    def fake_run_config(*unused_args, commit_hash, **unused_kwargs):
-        commit_hashes.append(commit_hash)
+    def fake_run_config(*unused_args, username, commit_hash, **unused_kwargs):
+        runs.append((username, commit_hash))
 
+    monkeypatch.setattr(model_run_db_cli, 'get_run_commit_hash', lambda **unused_kwargs: COMMIT_HASH)
+    monkeypatch.setattr(model_run_db_cli, 'get_run_username', lambda: USERNAME)
     monkeypatch.setattr(model_run_db_cli, 'load_env', lambda unused_name: None)
     monkeypatch.setattr(model_run_db_cli, 'load_configs', lambda *unused_args: (True, [config]))
     monkeypatch.setattr(model_run_db_cli, 'run_config', fake_run_config)
     monkeypatch.setattr(model_run_db_cli, 'Pool', _FakePool)
-    return commit_hashes
+    return runs
 
 
 @pytest.mark.parametrize('concurrent', [1, 2])
 @pytest.mark.parametrize('allow_uncommitted', [False, True])
-def test_main_gives_the_commit_hash_to_each_database_run(
+def test_main_gives_the_username_and_commit_hash_to_each_database_run(
     recorded_runs, monkeypatch, tmp_path, concurrent, allow_uncommitted,
 ):
-    ''' main reads the commit once, passes the override on, and gives the hash to the run. '''
+    ''' main reads the commit once, passes the override on, and gives the username and the hash to the run. '''
     overrides = []
 
     def fake_get_run_commit_hash(allow_uncommitted):
@@ -143,44 +146,46 @@ def test_main_gives_the_commit_hash_to_each_database_run(
 
     model_run_db_cli.main(_main_args(tmp_path, concurrent=concurrent, allow_uncommitted=allow_uncommitted))
 
-    assert recorded_runs == [COMMIT_HASH]
+    assert recorded_runs == [(USERNAME, COMMIT_HASH)]
     assert overrides == [allow_uncommitted]
 
 
-def test_main_stops_before_it_loads_configs_when_the_commit_is_not_known(
-    recorded_runs, monkeypatch, tmp_path, capsys,
+@pytest.mark.parametrize('failing_function', ['get_run_commit_hash', 'get_run_username'])
+def test_main_stops_before_it_loads_configs_when_git_cannot_answer(
+    recorded_runs, monkeypatch, tmp_path, capsys, failing_function,
 ):
-    ''' A commit error is printed, and main exits with code 1 before it reads the database. '''
+    ''' An error from either function is printed, and main exits with code 1 before it reads the database. '''
     def fail(**unused_kwargs):
-        raise CommitHashError('python/solver.py has a change')
+        raise RunRecordError('the reason from git')
 
     loads = []
-    monkeypatch.setattr(model_run_db_cli, 'get_run_commit_hash', fail)
+    monkeypatch.setattr(model_run_db_cli, failing_function, fail)
     monkeypatch.setattr(model_run_db_cli, 'load_configs', lambda *args: loads.append(args))
 
     with pytest.raises(SystemExit) as exit_info:
         model_run_db_cli.main(_main_args(tmp_path))
 
     assert exit_info.value.code == 1
-    assert 'python/solver.py has a change' in capsys.readouterr().out
+    assert 'the reason from git' in capsys.readouterr().out
     assert not loads
     assert not recorded_runs
 
 
-def test_main_does_not_check_the_commit_for_csv_output(recorded_runs, monkeypatch, tmp_path):
-    ''' A run that writes CSV files creates no model_runs row, so it needs no commit. '''
+def test_main_does_not_ask_git_for_csv_output(recorded_runs, monkeypatch, tmp_path):
+    ''' A run that writes CSV files creates no model_runs row, so it needs no username and no commit. '''
     def fail(**unused_kwargs):
-        raise AssertionError('the commit was checked')
+        raise AssertionError('git was asked')
 
     monkeypatch.setattr(model_run_db_cli, 'get_run_commit_hash', fail)
+    monkeypatch.setattr(model_run_db_cli, 'get_run_username', fail)
 
     model_run_db_cli.main(_main_args(tmp_path, outtype='csv'))
 
-    assert recorded_runs == [None]
+    assert recorded_runs == [(None, None)]
 
 
-def test_run_config_writes_the_commit_hash_to_the_model_runs_row(monkeypatch):
-    ''' The hash given to run_config reaches create_model_run. Only the solver and the database are fake. '''
+def test_run_config_writes_the_username_and_commit_hash_to_the_model_runs_row(monkeypatch):
+    ''' The values given to run_config reach create_model_run. Only the solver and the database are fake. '''
     created_runs = []
 
     class FakeRunQuery:
@@ -204,6 +209,6 @@ def test_run_config_writes_the_commit_hash_to_the_model_runs_row(monkeypatch):
         monkeypatch.setattr(model_results.imports, name, lambda *args, **kwargs: SimpleNamespace(success=True))
     config = SimpleNamespace(db_id='id_1', config_set=CONFIG_SET, config_name='good_1', environment=None)
 
-    model_run_db_cli.run_config(config, commit_hash=COMMIT_HASH)
+    model_run_db_cli.run_config(config, username=USERNAME, commit_hash=COMMIT_HASH)
 
-    assert [run['commit_hash'] for run in created_runs] == [COMMIT_HASH]
+    assert [(run['username'], run['commit_hash']) for run in created_runs] == [(USERNAME, COMMIT_HASH)]

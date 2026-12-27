@@ -28,7 +28,7 @@ from python import utils
 from python.solver.constants import DATA_SOURCE_DB
 from python.utils.directory_constants import DEFAULT_LOG_DIR, RESULTS_FOLDER_NAME
 from python.utils.environments import load_env, Environment
-from python.utils.git_commit import CommitHashError, get_run_commit_hash
+from python.utils.git_commit import RunRecordError, get_run_commit_hash, get_run_username
 
 DEFAULT_MULTI_PROCESS_CONCURRENT = 1
 
@@ -118,6 +118,7 @@ def run_config(
     outtype: Literal['db', 'csv']=OUT_TYPE_DB,
     verbose=False,
     *,
+    username: str | None,
     commit_hash: str | None,
 ):
     '''Run one config and write its results.
@@ -127,6 +128,7 @@ def run_config(
         log: If True, print the progress of the run.
         outtype: Where the results go, the database or local CSV files.
         verbose: If True, print when the run starts and finishes.
+        username: The person to record in the database. None for CSV output, which records no person.
         commit_hash: The commit to record in the database. None for CSV output, which records no commit.
     '''
 
@@ -143,7 +145,7 @@ def run_config(
     model_run = ModelRun(config, log)
 
     if outtype == OUT_TYPE_DB:
-        model_run.write_results_db(commit_hash)
+        model_run.write_results_db(username=username, commit_hash=commit_hash)
     else:
         model_run.write_results_csv()
 
@@ -159,12 +161,14 @@ def main(args: argparse.Namespace):
 
     outtype = args.outtype
 
-    # Read the commit first: a solver run can take hours, and the files can change during it.
+    # Ask git first: a solver run can take hours, and the files can change during it.
+    username = None
     commit_hash = None
     if outtype == OUT_TYPE_DB:
         try:
+            username = get_run_username()
             commit_hash = get_run_commit_hash(allow_uncommitted=args.allow_uncommitted)
-        except CommitHashError as error:
+        except RunRecordError as error:
             print(error)
             sys.exit(1)
 
@@ -189,6 +193,7 @@ def main(args: argparse.Namespace):
             log=True,
             outtype=outtype,
             verbose=verbose,
+            username=username,
             commit_hash=commit_hash,
         )
 
@@ -209,7 +214,7 @@ def main(args: argparse.Namespace):
 
         for config_file in configs:
             print(f'Running config: {config_file.db_id} {config_file.config_set}/{config_file.config_name}')
-            run_config(config_file, True, outtype, verbose, commit_hash=commit_hash)
+            run_config(config_file, True, outtype, verbose, username=username, commit_hash=commit_hash)
             if verbose:
                 print('--------------------------------------------------------------------------------')
 

@@ -5,7 +5,7 @@ import subprocess
 import pytest
 
 from python.utils import git_commit
-from python.utils.git_commit import CommitHashError, get_run_commit_hash
+from python.utils.git_commit import RunRecordError, get_run_commit_hash, get_run_username
 
 PYTHON_FOLDER_PATHS = [
     'python/solver/model_run.py',
@@ -44,8 +44,9 @@ def _commit(repo_root):
 @pytest.fixture(name='repo_root')
 def fixture_repo_root(tmp_path, monkeypatch):
     ''' A git repository with one commit of every file in PYTHON_FOLDER_PATHS and OTHER_PATHS, and a .gitignore. '''
-    # Keep the developer's own git settings, such as commit signing, out of the tests.
+    # Keep the developer's own git settings, such as their name and commit signing, out of the tests.
     monkeypatch.setenv('GIT_CONFIG_GLOBAL', '/dev/null')
+    monkeypatch.setenv('GIT_CONFIG_NOSYSTEM', '1')
     for path in PYTHON_FOLDER_PATHS + OTHER_PATHS:
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / path).write_text('first version\n', encoding='utf-8')
@@ -92,7 +93,7 @@ def test_uncommitted_file_in_python_stops(repo_root, make_change, path):
     ''' Any kind of change to any file in python/ raises an error that names the file and the flag. '''
     make_change(repo_root, path)
 
-    with pytest.raises(CommitHashError) as error_info:
+    with pytest.raises(RunRecordError) as error_info:
         get_run_commit_hash(repo_root=str(repo_root))
 
     assert path in str(error_info.value)
@@ -113,7 +114,7 @@ def test_new_script_in_a_new_folder_stops(repo_root):
     (repo_root / 'python' / 'one_off').mkdir()
     (repo_root / 'python' / 'one_off' / 'fix_data.py').write_text('FIX = 1\n', encoding='utf-8')
 
-    with pytest.raises(CommitHashError, match='python/one_off/fix_data.py'):
+    with pytest.raises(RunRecordError, match='python/one_off/fix_data.py'):
         get_run_commit_hash(repo_root=str(repo_root))
 
 
@@ -144,7 +145,7 @@ def test_allow_uncommitted_does_not_mark_a_clean_checkout(repo_root):
 @pytest.mark.parametrize('allow_uncommitted', [False, True])
 def test_folder_that_is_not_a_repository_stops(tmp_path, allow_uncommitted):
     ''' When git gives an error, the error is raised, with or without the override. '''
-    with pytest.raises(CommitHashError, match='not a git repository'):
+    with pytest.raises(RunRecordError, match='not a git repository'):
         get_run_commit_hash(allow_uncommitted=allow_uncommitted, repo_root=str(tmp_path))
 
 
@@ -152,8 +153,25 @@ def test_missing_git_stops(repo_root, monkeypatch):
     ''' When git is not installed, the error says so. '''
     monkeypatch.setenv('PATH', '')
 
-    with pytest.raises(CommitHashError, match='git is not installed'):
+    with pytest.raises(RunRecordError, match='git is not installed'):
         get_run_commit_hash(repo_root=str(repo_root))
+
+
+def test_username_is_the_git_user_name(repo_root):
+    ''' The username is the git user.name, exactly as it is set. '''
+    _git(repo_root, 'config', 'user.name', 'Ada Lovelace')
+
+    assert get_run_username(repo_root=str(repo_root)) == 'Ada Lovelace'
+
+
+@pytest.mark.parametrize('blank_name', [None, '', '   '])
+def test_missing_or_blank_username_stops(repo_root, blank_name):
+    ''' With no name, or a blank one, the error shows the command that sets it. '''
+    if blank_name is not None:
+        _git(repo_root, 'config', 'user.name', blank_name)
+
+    with pytest.raises(RunRecordError, match='git config user.name "your-github-handle"'):
+        get_run_username(repo_root=str(repo_root))
 
 
 def test_every_git_call_trusts_the_repo_root(repo_root, monkeypatch):

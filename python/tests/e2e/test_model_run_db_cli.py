@@ -17,7 +17,7 @@ import pytest
 
 from python.tests.e2e.conftest import run_cli
 from python.utils.directory_constants import RESULTS_BASE_DIR
-from python.utils.git_commit import get_run_commit_hash
+from python.utils.git_commit import get_run_commit_hash, get_run_username
 
 MODULE = 'python.scripts.model_run_db_cli'
 
@@ -236,4 +236,5 @@ class TestModelRunDbCliDbOutput:
             f"Expected exactly one ModelRun record for config_set='{sid}', "
             f"config_name='{config_name}', but found {len(run_rows)}."
         )
+        assert run_rows[0].username == get_run_username()
         assert run_rows[0].commit_hash == get_run_commit_hash(allow_uncommitted=True)
