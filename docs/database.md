@@ -127,13 +127,21 @@ Any errors importing will be written to the screen as well as the logs directory
 
 Sometimes, it is necessary to manually add files to the database. For instance, if a config file was run locally initially (using model_run_cli), and then one desired to upload the source files and outputs to the database.
 
-To import existing csv files into the BigQuery database, use the db_import_cli script.
+To import existing configs and their result csv files into the BigQuery database, use the db_import_cli script. 
+
+Note, this does not import potential locations or distance data.
+To link the runs to the distance data that they used, import the distance data first. `db_import_distance_data_cli` prints a `Distance data set id`. Then give that id to `db_import_cli`.
 
 Here is an example of importing all results from Berkeley_County_SC_original_configs:
 
 ```bash
-python run.py db_import_cli ./datasets/configs/Berkeley_County_SC_original_configs/*.yaml
+python run.py db_import_cli --distance-data-set-id ID ./datasets/configs/Berkeley_County_SC_original_configs/*.yaml
 ```
+
+- The id applies to every config in the command. The script stops before it imports anything if the id does not match the location, census year, driving, and log distance of each config.
+- Without the id, the script also stops, and lists the ids that match. It does not choose one, because it cannot know which file the run used.
+- To import runs with no link, for example because their distance data is not in the database, use `--no-distance-data` in place of the id.
+- The script records your git `user.name` as the username. It leaves `commit_hash` empty, because it cannot know which code made the results.
 
 Any errors importing will be written to the screen as well as the logs directory (by default) to the file `.../logs/<timestamp>_import_errors.csv`.
 

@@ -2,7 +2,6 @@
 A command line utility to read distances into the database.
 '''
 
-from email import utils
 from typing import List
 
 import argparse
@@ -78,8 +77,6 @@ def build_and_import_distance_data(
         driving_distance_set_id=build_distance_meta_data.driving_distance_set_id,
     )
 
-    # print('distance_data_set', distance_data_set)
-
     distance_data_path = build_distance_meta_data.output_path #location_path -> distance_data_path?
     print(f'Importing {location} driving={driving} log_distance={log_distance}')
     print(f'  {distance_data_path}')
@@ -94,6 +91,8 @@ def build_and_import_distance_data(
         csv_path=distance_data_path,
         log=True,
     )
+    if import_locations_result.success:
+        print(f'Distance data set id: {distance_data_set.id}')
     return import_locations_result
 
 

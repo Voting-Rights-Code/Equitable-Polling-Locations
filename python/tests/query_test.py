@@ -1,9 +1,12 @@
-'''Unit tests for the parts of python/database/query.py that need no database connection.'''
+'''Unit tests for the parts of python/database/query.py that need no BigQuery connection.'''
+from datetime import datetime
 from unittest.mock import MagicMock
 
 import pytest
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session
 
-from python.database.models import ModelConfig
+from python.database.models import DistanceDataSet, ModelConfig
 from python.database.query import Query
 
 
@@ -64,3 +67,35 @@ def test_driving_row_that_allows_centroids_fails(bad_types):
     '''A row with driving true fails when bad_types does not have bg_centroid.'''
     with pytest.raises(ValueError, match='test_set/test_config.*bad_types must include'):
         _polling_model_config_from_row(driving=True, metric='driving_time', bad_types=bad_types)
+
+
+def test_find_distance_data_sets_returns_every_match_newest_first(monkeypatch):
+    '''Only sets that match on all four values are returned, and the newest is first.
+
+    The data is made up, in a local SQLite table, because no fixture holds distance_data_sets rows.
+    The test cannot catch a query that SQLite accepts and BigQuery refuses.
+    '''
+    wanted = {'census_year': '2020', 'location': 'testing', 'log_distance': False, 'driving': True}
+    rows = {
+        'older': {}, 'newer': {}, 'other_year': {'census_year': '2010'}, 'other_location': {'location': 'elsewhere'},
+        'log': {'log_distance': True}, 'straight_line': {'driving': False},
+    }
+    engine = create_engine('sqlite://')
+    with Session(engine) as session:
+        column_names = ', '.join(column.name for column in DistanceDataSet.__table__.columns)
+        session.execute(text(f'CREATE TABLE distance_data_sets ({column_names})'))
+        session.add_all([
+            DistanceDataSet(
+                id=set_id, potential_locations_set_id='locations', created_at=datetime(2026, 1, day),
+                **(wanted | changes),
+            )
+            for day, (set_id, changes) in enumerate(rows.items(), start=1)
+        ])
+        session.commit()
+        query = Query(MagicMock())
+        monkeypatch.setattr(query, 'get_session', lambda: session)
+
+        found = query.find_distance_data_sets(**wanted)
+
+        assert [distance_data_set.id for distance_data_set in found] == ['newer', 'older']
+    engine.dispose()

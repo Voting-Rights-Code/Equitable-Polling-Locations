@@ -486,6 +486,32 @@ class Query:
         return models.DistanceDataSet(**columns)
 
 
+    def find_distance_data_sets(
+        self,
+        census_year: str,
+        location: str,
+        log_distance: bool,
+        driving: bool,
+    ) -> List[models.DistanceDataSet]:
+        '''Find every distance data set that a config with these values could have used.
+
+        Args:
+            census_year: The census year of the config.
+            location: The location of the config.
+            log_distance: Whether the config uses log distance.
+            driving: Whether the config uses driving distances.
+
+        Returns:
+            The matching sets, newest first. The list is empty if there are none.
+        '''
+        return self.get_session().query(models.DistanceDataSet).filter(
+            models.DistanceDataSet.census_year == census_year,
+            models.DistanceDataSet.location == location,
+            models.DistanceDataSet.log_distance == log_distance,
+            models.DistanceDataSet.driving == driving,
+        ).order_by(desc(models.DistanceDataSet.created_at)).all()
+
+
     def get_distance_data(
         self,
         distance_data_set_id: str
