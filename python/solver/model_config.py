@@ -12,7 +12,7 @@ import yaml
 import datetime as dt
 
 from .constants import (
-    CONFIG_DB_ID, CONFIG_COMMIT_HASH, CONFIG_RUN_TIME, CONFIG_FILE_PATH, CONFIG_LOG_FILE_PATH,
+    CONFIG_DB_ID, CONFIG_RUN_TIME, CONFIG_FILE_PATH, CONFIG_LOG_FILE_PATH,
     CONFIG_MAP_SOURCE_DATE, CONFIG_LOCATION_SOURCE, CONFIG_YEAR, CONFIG_BAD_TYPES, CONFIG_PENALIZED_SITES,
     DATA_SOURCE_CSV,
     CONFIG_DRIVING, CONFIG_METRIC, METRIC_HAVERSINE, METRIC_DRIVING_DISTANCE, METRIC_DRIVING_TIME,
@@ -31,7 +31,7 @@ ENVIRONMENT = 'environment'
 
 # For now map_source_date is not required, map_source_date is for future proofing
 IGNORE_ON_LOAD = [
-    CONFIG_DB_ID, CONFIG_COMMIT_HASH, CONFIG_RUN_TIME, CONFIG_FILE_PATH,
+    CONFIG_DB_ID, CONFIG_RUN_TIME, CONFIG_FILE_PATH,
     CONFIG_LOG_FILE_PATH, CONFIG_MAP_SOURCE_DATE, CONFIG_LOCATION_SOURCE,
     ENVIRONMENT,
 ]
@@ -188,8 +188,6 @@ class PollingModelConfig:
     config does not give it, fill_config_defaults sets it from `driving`.
     check_driving_and_metric checks that the two agree.'''
 
-    commit_hash: str = None
-    '''NOT CURRENTLY IN USE. Git commit under which this code was run'''
     run_time: dt.datetime = None
     '''NOT CURRENTLY IN USE. Time at which model run was initiated'''
 
