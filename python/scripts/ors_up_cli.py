@@ -36,7 +36,7 @@ from datetime import datetime
 # only if the user has the project conda env active. Fall back to a
 # file-path import so host-side use without project deps still works.
 try:
-    from python.utils.ors_setup import GEOFABRIK_STATE_SLUGS, ORS_DATA_DIR, buffered_pbf_path
+    from python.utils.ors_setup import GEOFABRIK_STATE_SLUGS, ORS_DATA_DIR, ORS_GRAPHS_DIR, buffered_pbf_path
 except ImportError:  # pragma: no cover - host-only fallback path
     import importlib.util  # pylint: disable=import-outside-toplevel  # fallback for host invocation without project conda env
     _here = os.path.dirname(os.path.abspath(__file__))
@@ -50,6 +50,7 @@ except ImportError:  # pragma: no cover - host-only fallback path
     _setup_spec.loader.exec_module(_setup_module)
     GEOFABRIK_STATE_SLUGS = _setup_module.GEOFABRIK_STATE_SLUGS
     ORS_DATA_DIR = _setup_module.ORS_DATA_DIR
+    ORS_GRAPHS_DIR = _setup_module.ORS_GRAPHS_DIR
     buffered_pbf_path = _setup_module.buffered_pbf_path
 
 
@@ -75,12 +76,6 @@ COMPOSE_FILE = os.path.normpath(
     os.path.join(
         os.path.dirname(os.path.abspath(__file__)),
         '..', '..', '.devcontainer', 'docker-compose.ors.yml',
-    )
-)
-ORS_GRAPHS_DIR = os.path.normpath(
-    os.path.join(
-        os.path.dirname(os.path.abspath(__file__)),
-        '..', '..', 'datasets', 'ors_graphs',
     )
 )
 

@@ -201,6 +201,8 @@ extract), delete that state's cache directory manually:
 rm -rf datasets/ors_graphs/georgia-buffered
 ```
 
+If the state map and the graph come from different maps, `generate_driving_distances_cli` stops before it fetches anything. It compares the date of the map data in the two, and prints the two paths and what to delete. States that were built before the state map kept its date have no date in either file. For these, the CLI prints a warning and continues.
+
 ### Resource budget
 
 The first driving run for a state downloads a one-time ~13 GB US OpenStreetMap extract and builds a state+50 km buffer graph. The ORS Java heap limit is set by `ORS_XMX` and defaults to **10 GB**. That is a ceiling, not a reservation: a small state such as West Virginia builds its graph inside an 8 GB Docker limit. Large border states (Texas; the 8-neighbor states) may need `ORS_XMX=16g` (or more), with Docker at 32 GB or more.

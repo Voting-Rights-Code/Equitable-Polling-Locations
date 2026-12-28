@@ -1,4 +1,7 @@
 '''Tests for python/scripts/generate_driving_distances_cli.py.'''
+# Pytest fixtures are passed to tests by name.
+# pylint: disable=redefined-outer-name
+
 import os
 import urllib.error
 from unittest.mock import patch, MagicMock
@@ -19,6 +22,16 @@ from python.solver.constants import (
     TIGER20_INTPTLAT20,
     TIGER20_INTPTLON20,
 )
+from python.utils.map_date import MapDateError
+
+
+@pytest.fixture(autouse=True)
+def checked_map_date():
+    '''Give every test a map date, so that no test reads the real maps and graphs on this computer.'''
+    with patch(
+        'python.scripts.generate_driving_distances_cli.get_checked_map_date', return_value='20260618',
+    ) as mock_date:
+        yield mock_date
 
 
 class TestArgParser:
@@ -737,6 +750,62 @@ class TestStateResolution:
         with pytest.raises(SystemExit) as exc_info:
             main(['-l', '/tmp/cfg.yaml'])
         assert exc_info.value.code == 2
+
+
+@patch('python.scripts.generate_driving_distances_cli._assert_ors_reachable')
+@patch('python.scripts.generate_driving_distances_cli.build_distance_matrix')
+@patch('python.scripts.generate_driving_distances_cli.derive_origins_and_destinations')
+@patch('python.scripts.generate_driving_distances_cli.PollingModelConfig')
+class TestMapDate:
+    '''The map date check in main. map_date_test.py tests the check itself.'''
+
+    @staticmethod
+    def _run_main(mock_cfg_cls, mock_derive, mock_build, tmp_path, location='Gwinnett_County_GA', flags=()):
+        '''Run main for one origin and one destination, with all files in tmp_path.'''
+        mock_cfg_cls.load_config.return_value = MagicMock(
+            location=location, census_year='2020', config_file_path=str(tmp_path / 'cfg.yaml'),
+        )
+        mock_derive.return_value = ({'a': [-84.0, 33.9], 'x': [-84.1, 34.0]}, ['a'], ['x'])
+        mock_build.return_value = pd.DataFrame({
+            'id_orig': ['a'], 'id_dest': ['x'], 'distance_m': [12345.0], 'duration_s': [60.0],
+        })
+        with patch(
+            'python.scripts.generate_driving_distances_cli.build_driving_distances_file_path',
+            return_value=str(tmp_path / 'out.csv'),
+        ):
+            return main([*flags, '-l', str(tmp_path / 'cfg.yaml'), '--logdir', str(tmp_path / 'logs')])
+
+    def test_stops_before_any_fetch_when_map_and_graph_differ(
+            self, mock_cfg_cls, mock_derive, mock_build, unused_mock_reach, tmp_path, capsys, checked_map_date):
+        '''A mismatch gives exit code 2, prints the reason, and fetches and writes nothing.'''
+        del unused_mock_reach
+        checked_map_date.side_effect = MapDateError('the map and the graph differ')
+
+        assert self._run_main(mock_cfg_cls, mock_derive, mock_build, tmp_path) == 2
+
+        assert 'the map and the graph differ' in capsys.readouterr().out
+        assert not mock_build.called
+        assert not (tmp_path / 'out.csv').exists()
+
+    def test_continues_with_a_warning_when_there_is_no_date(
+            self, mock_cfg_cls, mock_derive, mock_build, unused_mock_reach, tmp_path, capsys, checked_map_date):
+        '''An old state has no date. The run continues.'''
+        del unused_mock_reach
+        checked_map_date.return_value = None
+
+        assert self._run_main(mock_cfg_cls, mock_derive, mock_build, tmp_path) == 0
+
+        assert 'WARNING: the date of the map data is not known' in capsys.readouterr().out
+
+    @pytest.mark.parametrize('location, flags', [('Gwinnett_County_GA', ()), ('testing', ('--testing',))])
+    def test_checks_the_state_of_the_config_and_prints_the_date(
+            self, mock_cfg_cls, mock_derive, mock_build, unused_mock_reach, tmp_path, capsys, checked_map_date,
+            location, flags):
+        '''The state comes from the location, or is georgia with --testing.'''
+        del unused_mock_reach
+        assert self._run_main(mock_cfg_cls, mock_derive, mock_build, tmp_path, location, flags) == 0
+        checked_map_date.assert_called_once_with('georgia')
+        assert 'map date: 20260618' in capsys.readouterr().out
 
 
 class TestInContainerHealthCheck:
