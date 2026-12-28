@@ -273,7 +273,7 @@ class TestModelRunCliVariants:
         )
 
     def test_log_config(self, e2e_test_data):
-        """config_log runs successfully and produces result files.
+        """config_log produces result files, with distance in meters and not in log meters.
 
         Args:
             e2e_test_data: Session-scoped test data dict.
@@ -287,6 +287,13 @@ class TestModelRunCliVariants:
         assert os.path.isfile(files['results']), (
             f"Results file missing for config_log: {files['results']}"
         )
+
+        pair_columns = ['id_orig', 'id_dest']
+        results_df = pd.read_csv(files['results'], usecols=[*pair_columns, 'distance'])
+        staged_df = pd.read_csv(e2e_test_data['distances'], usecols=[*pair_columns, 'distance_m'])
+        compared_df = results_df.merge(staged_df, on=pair_columns, validate='one_to_one')
+        assert len(compared_df) == len(results_df) > 0
+        assert compared_df['distance'].tolist() == pytest.approx(compared_df['distance_m'].tolist())
 
     def test_driving_log_config(self, e2e_test_data):
         """config_driving_log runs successfully and produces result files.

@@ -7,10 +7,12 @@ import logging
 
 import numpy as np
 import pandas as pd
+import pytest
 import os
 
 from python.solver import model_factory
 from python.solver.constants import DISTANCE_WEIGHTED_DIST, RESULT_KP_FACTOR
+from python.solver.model_results import compute_kp_score
 from python.solver.model_run import ModelRun
 from python.tests.constants import TEST_KP_FACTOR, TESTING_RESULTS_DIR
 
@@ -54,6 +56,13 @@ def test_kp_factor(alpha_min, clean_distances_df, testing_config_base):
     compare = compare.sort_values(by=['id_orig', 'id_dest'])
 
     assert compare.kp_factor_x.equals(compare.kp_factor_y)
+
+
+def test_compute_kp_score_with_beta_zero_is_the_mean_distance(clean_distances_df):
+    '''With beta 0, the score is the mean distance, weighted by population.'''
+    expected_mean = np.average(clean_distances_df['distance'], weights=clean_distances_df['population'])
+
+    assert compute_kp_score(clean_distances_df, 0) == pytest.approx(expected_mean)
 
 
 # #test model constraints

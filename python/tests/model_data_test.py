@@ -70,6 +70,25 @@ def test_build_distance_data_locations(testing_config_driving, location_df_with_
     assert location_df_with_driving['orig_lon'].notna().all(), 'orig_lon should not have null values'
 
 
+def test_build_distance_data_haversine_source(testing_config_base, tmp_path):
+    ''' Checks that source names the data set, haversine, when the build does not use driving distances. '''
+    output_path = tmp_path / 'testing_distances_tmp.csv'
+
+    model_data.build_distance_data(
+        'csv',
+        census_year=testing_config_base.census_year,
+        location=testing_config_base.location,
+        driving=False,
+        log_distance=False,
+        map_source_date=MAP_SOURCE_DATE,
+        potential_locations_path_override=TESTING_POTENTIAL_LOCATIONS_PATH,
+        output_path_override=output_path,
+    )
+
+    sources = model_data.load_distance_data_csv(output_path)[DISTANCE_SOURCE].unique().tolist()
+    assert sources == ['haversine'], f'Unexpected sources found: {sources}'
+
+
 def test_build_distance_data_driving_distances(testing_config_driving, location_df_with_driving):
     ''' Checks that the driving distances in location_df_driving match those in the driving distances CSV. '''
 
