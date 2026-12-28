@@ -12,7 +12,7 @@ import pytest
 from python.solver import model_data
 from python.solver.constants import (
     DISTANCE_DISTANCE, DISTANCE_DISTANCE_M, DISTANCE_DISTANCE_TYPE, DISTANCE_DURATION_S, DISTANCE_ID_ORIG,
-    DISTANCE_ID_DEST, DISTANCE_SOURCE,
+    DISTANCE_ID_DEST, DISTANCE_ORIG_LAT, DISTANCE_SOURCE,
 )
 from python.solver.model_config import PollingModelConfig
 from python.solver.model_data import _log_transform_metric_columns, apply_metric, insert_driving_distances
@@ -354,21 +354,22 @@ def test_apply_metric_haversine_without_duration_column():
     assert result[DISTANCE_DISTANCE].tolist() == [100.0]
 
 
-def test_apply_metric_driving_time_changes_the_frame_in_place():
-    # Regression: apply_metric must not deep-copy the (county-scale, multi-GB) distance
-    # frame. It changes the frame in place and returns the same object. A full copy here
+def test_apply_metric_driving_time_changes_the_frame_in_place(location_df_with_driving):
+    '''apply_metric returns the same object, and does not copy the columns that it keeps.'''
+    # Regression: a full copy of the (county-scale, multi-GB) distance frame here
     # stacked ~7 GB on top of the solver subprocess and OOM-killed county-scale
     # driving_time runs.
     config = _driving_config('driving_time')
-    df = pd.DataFrame({
-        DISTANCE_ID_ORIG: ['a'], DISTANCE_ID_DEST: ['b'],
-        DISTANCE_DISTANCE_M: [100.0], DISTANCE_DURATION_S: [42.0],
-    })
+    # The test driving file has no durations. Only the memory matters here, so copy distance_m.
+    df = location_df_with_driving.copy(deep=True)
+    df[DISTANCE_DURATION_S] = df[DISTANCE_DISTANCE_M]
+    # pandas stores orig_lat in one block with distance_m, so a drop that copies the block moves it
+    latitude_before = df[DISTANCE_ORIG_LAT].to_numpy()
 
     result = apply_metric(config, df)
 
     assert result is df
-    assert df[DISTANCE_DISTANCE].tolist() == [42.0]
+    assert np.shares_memory(latitude_before, df[DISTANCE_ORIG_LAT].to_numpy())
 
 
 @pytest.mark.parametrize(

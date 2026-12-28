@@ -749,12 +749,13 @@ def apply_metric(config: PollingModelConfig, distance_df: pd.DataFrame) -> pd.Da
         (e.g. 'log driving time').
 
     Raises:
-        ValueError: When the config has a driving metric either distance_m or 
-            duration_s is uniformly blank or missing. This guards against old data
-            from before driving_time was implemented -- these data would have no 
-            duration_s column as a local file, and an all-null duration_s column 
-            from the DB. The message names the cached distance file, because a
-            run reads it even when the source is newer.
+        ValueError: When the config has a driving metric and the column of that
+            metric (distance_m for driving_distance, duration_s for driving_time)
+            is missing, or blank on every row. The other column is not checked.
+            This guards against old data from before driving_time was implemented:
+            these data would have no duration_s column as a local file, and an
+            all-null duration_s column from the DB. The message names the cached
+            distance file, because a run reads it even when the source is newer.
     '''
     column_by_metric = {
         METRIC_HAVERSINE: DISTANCE_DISTANCE_M,
@@ -786,7 +787,10 @@ def apply_metric(config: PollingModelConfig, distance_df: pd.DataFrame) -> pd.Da
     distance_df.rename(
         columns={metric_column: DISTANCE_DISTANCE, DISTANCE_SOURCE: DISTANCE_DISTANCE_TYPE}, inplace=True,
     )
-    distance_df.drop(columns=[DISTANCE_DISTANCE_M, DISTANCE_DURATION_S], errors='ignore', inplace=True)
+    # del, because drop(inplace=True) copies the columns that stay, and the frame can be several GB
+    for raw_column in (DISTANCE_DISTANCE_M, DISTANCE_DURATION_S):
+        if raw_column in distance_df.columns:
+            del distance_df[raw_column]
 
     log_prefix = DISTANCE_SOURCE_LOG_WITH_SPACE if config.log_distance else ''
     distance_df[DISTANCE_DISTANCE_TYPE] = log_prefix + distance_type_by_metric[config.metric]
