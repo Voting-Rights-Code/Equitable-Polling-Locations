@@ -54,9 +54,8 @@ on that branch: D1 is its step 1, D2 is steps 2–7, D3 is step 8, and D4 is ste
   object path posted on #340.
 - **M3.** #340 Follow-up 2, first half: the route geojson joins the main run's upload.
 
-**Any time:** #377, the precinct workflow docs. Its inputs table changes when #379
-lands. The workflow steps taken out of `docs/result_analysis.md` in #381 are in a
-comment on #377 (2026-12-12).
+**Any time:** #377, the precinct workflow docs. The workflow steps taken out of
+`docs/result_analysis.md` in #381 are in a comment on #377 (2026-12-12).
 
 **Before step 1: an interim `dev` merge.** Merge `dev` in once the container PR (#397)
 is in `dev`, before you rebuild the container. A plain merge is safe while `dev` has no
@@ -77,10 +76,11 @@ conflicts (#397, section 4).
    (`precinct_shape_functions.r`) reads the renamed column, the `distance_m / 60`
    TODO goes, and the two `optimized_distance_flagged_blocks_*` CSVs write the column
    under its new name.
-3. **#379, DB inputs.** `extract_precincts.r` reads the D3 run from the DB and
-   records its `model_run_id`. Decide whether the git copies from #378 stay (and get
-   refreshed from D3 for CSV mode) or go, per #379 section C.
-4. **Final run, in DB mode.** Merge `dev` in again if it has moved, then run
+3. **Refresh the git copies from D3.** We decided not to do #379 (DB inputs), so
+   `extract_precincts.r` reads its model inputs from the CSV copies that #378 put in
+   git. Replace the potential locations, driving distances and results with the D3
+   run's.
+4. **Final run.** Merge `dev` in again if it has moved, then run
    `extract_precincts.r Monongalia_County_WV.r` with ORS up. This is the first
    upload to the real bucket. It regenerates the four `*_optimized_*` heat maps,
    where 55 zero-population blocks change destination from what was delivered.
@@ -110,10 +110,11 @@ conflicts (#397, section 4).
 | #340, Follow-up 3 | Flagged-precinct layers upload; 2A/2B PNG uploaded by hand, path posted on #340. | M2 |
 | #340, Follow-up 2 | Route geojson joins the upload (M3); outputs leave git (step 6). | M3, 6 |
 | #307 | `results.csv`'s `distance_m` holds seconds for driving-time runs; #307 renames it. Core in the driving-time epic; the precinct consumer here. | D2, 2 |
-| #379 | `extract_precincts.r` reads its model inputs from the DB or CSV, and records their `model_run_id`. | 3 |
 | #377 | Document the precinct analysis workflow. | Any time |
 
 Decided, so not on this list: the optimization run stays required (#340, 2026-11-28).
+The precinct model inputs stay in git, because the precinct analysis is a one-off
+(#379, decided 2026-12-26; #379 closes when the PR that applies it merges).
 
 ## Where the Monongalia model inputs came from
 
@@ -132,7 +133,8 @@ Susama's machine only.
 - **Into git:** the results and driving distances were committed to this epic on
   2026-11-08 (`b0140e15`, #378) as a stopgap copy.
 
-D3 replaces these results with a run recorded in the DB.
+D3 replaces these results with a run recorded in the DB, and step 3 copies that run
+into git.
 
 ## Related, not blocking
 
