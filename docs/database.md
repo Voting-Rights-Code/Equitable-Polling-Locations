@@ -284,6 +284,13 @@ Write a rename migration by hand. Do not use `--autogenerate` for it.
 
 > **CAUTION:** After a rename, the code and the database must match. Code with the new names does not work on a database that still has the old names, and old code does not work on a database that has the new names. This applies to model runs that upload results, and to R analysis that reads results from the database. Do not add code that reads both sets of names. Instead, do not use the new code with a database until that database is migrated. The migration also renames the columns of the rows that are already there, so old runs stay readable.
 
+**If a rename migration stops halfway:** some columns have the new name, and Alembic has not recorded the migration. A second `alembic upgrade head` stops at the first column that is already renamed. To repair it:
+
+1. In the BigQuery console, compare the columns of each table with the statements in `upgrade()`.
+2. Run the statements that did not run, in the same order.
+3. When every statement of the migration has run, record it: `$ alembic stamp THE_REVISION_ID`, with the ID of the migration that stopped. This command does not run the migration. It only records, in the `alembic_version` table, that the migration is done.
+4. Run `$ alembic upgrade head` again, for any later migrations.
+
 Examples: `025192210ae9_rename_polling_locations_to_distance_.py` renames a column and a table. `051f20a2dd9c_rename_result_distance_and_distance_type.py` renames five columns in four tables.
 
 
