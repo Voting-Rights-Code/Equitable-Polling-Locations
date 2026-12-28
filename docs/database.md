@@ -282,6 +282,8 @@ Write a rename migration by hand. Do not use `--autogenerate` for it.
 7. Upgrade your scratch database `$ alembic upgrade head`
 8. Commit your changes in `.../models` and the added files in `.../alembic/versions` to git as appropriate
 
+> **CAUTION:** After a rename, the code and the database must match. Code with the new names does not work on a database that still has the old names, and old code does not work on a database that has the new names. This applies to model runs that upload results, and to R analysis that reads results from the database. Do not add code that reads both sets of names. Instead, do not use the new code with a database until that database is migrated. The migration also renames the columns of the rows that are already there, so old runs stay readable.
+
 Examples: `025192210ae9_rename_polling_locations_to_distance_.py` renames a column and a table. `051f20a2dd9c_rename_result_distance_and_distance_type.py` renames five columns in four tables.
 
 
