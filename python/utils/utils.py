@@ -163,30 +163,18 @@ def build_driving_distances_file_path(map_source_date: str | None, location: str
     return os.path.join(DRIVING_DIR, location, f'{location}_driving_distances{date_suffix}.csv')
 
 
-def _find_newest_date_in_names(path_with_placeholder: str) -> str | None:
-    '''Find the newest map date among files whose path matches, with a date in place of YYYYMMDD.'''
+def _find_dates_in_names(path_with_placeholder: str) -> set[str]:
+    '''Find the map dates of the files whose path matches, with a date in place of YYYYMMDD.'''
     folder, name = os.path.split(path_with_placeholder)
     if not os.path.isdir(folder):
-        return None
+        return set()
     pattern = re.compile(re.escape(name).replace('YYYYMMDD', r'(\d{8})'))
     matches = [pattern.fullmatch(file_name) for file_name in os.listdir(folder)]
-    return max((match.group(1) for match in matches if match), default=None)
+    return {match.group(1) for match in matches if match}
 
 
-def find_newest_raw_map_date(location: str) -> str | None:
-    '''Return the newest map date (YYYYMMDD) of the raw driving CSVs. None if no name has a date.'''
-    return _find_newest_date_in_names(build_driving_distances_file_path('YYYYMMDD', location))
-
-
-def find_newest_finished_map_date(census_year: str, location: str, log_distance: bool) -> str | None:
-    '''Return the newest map date (YYYYMMDD) of the finished driving files. None if no name has a date.'''
-    return _find_newest_date_in_names(
-        build_distance_file_path(census_year, location, True, log_distance, 'YYYYMMDD')
-    )
-
-
-def find_newest_map_date(census_year: str, location: str, log_distance: bool) -> str | None:
-    '''Return the newest map date of the raw and the finished driving files. A local run uses this one.
+def find_local_map_dates(census_year: str, location: str, log_distance: bool) -> list[str]:
+    '''List the map dates that a local driving run could use, to help a user choose one.
 
     Args:
         census_year: The census year of the config.
@@ -194,10 +182,13 @@ def find_newest_map_date(census_year: str, location: str, log_distance: bool) ->
         log_distance: Whether the config uses log distances.
 
     Returns:
-        The date as YYYYMMDD. None if no file name has a date.
+        The dates (YYYYMMDD) in the names of the raw and the finished driving files, oldest first.
     '''
-    dates = [find_newest_raw_map_date(location), find_newest_finished_map_date(census_year, location, log_distance)]
-    return max((date for date in dates if date), default=None)
+    raw_dates = _find_dates_in_names(build_driving_distances_file_path('YYYYMMDD', location))
+    finished_dates = _find_dates_in_names(
+        build_distance_file_path(census_year, location, True, log_distance, 'YYYYMMDD')
+    )
+    return sorted(raw_dates | finished_dates)
 
 
 def build_decennial_dir_path(location: str, geo: str) -> str:

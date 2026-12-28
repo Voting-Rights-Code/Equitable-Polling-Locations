@@ -69,53 +69,78 @@ def test_driving_row_that_allows_centroids_fails(bad_types):
         _polling_model_config_from_row(driving=True, metric='driving_time', bad_types=bad_types)
 
 
-def test_find_distance_data_sets_returns_every_match_newest_first(monkeypatch):
-    '''Only sets that match on all four values are returned, and the newest is first.
+@pytest.fixture(name='distance_query')
+def fixture_distance_query(monkeypatch):
+    '''A Query on local SQLite tables of distance data sets. Each id says what the set is.
 
-    The data is made up, in a local SQLite table, because no fixture holds distance_data_sets rows.
-    The test cannot catch a query that SQLite accepts and BigQuery refuses.
+    The data is made up, because no fixture holds these rows. The tests cannot catch a query
+    that SQLite accepts and BigQuery refuses.
     '''
     wanted = {'census_year': '2020', 'location': 'testing', 'log_distance': False, 'driving': True}
+    driving_dates = {'unknown': '20250101', 'map_a': '20250601', 'map_b': '20260618'}
     rows = {
-        'older': {}, 'newer': {}, 'other_year': {'census_year': '2010'}, 'other_location': {'location': 'elsewhere'},
-        'log': {'log_distance': True}, 'straight_line': {'driving': False},
+        'unknown_older': {}, 'unknown_newer': {},
+        'map_a': {'driving_distance_set_id': 'map_a'}, 'map_b': {'driving_distance_set_id': 'map_b'},
+        'other_year': {'census_year': '2010'}, 'other_location': {'location': 'elsewhere'},
+        'log': {'log_distance': True}, 'straight_line': {'driving': False, 'driving_distance_set_id': None},
     }
     engine = create_engine('sqlite://')
+    DrivingDistancesSet.__table__.create(engine)
     with Session(engine) as session:
         column_names = ', '.join(column.name for column in DistanceDataSet.__table__.columns)
         session.execute(text(f'CREATE TABLE distance_data_sets ({column_names})'))
         session.add_all([
+            DrivingDistancesSet(id=set_id, census_year='2020', map_source_date=map_date, location='testing')
+            for set_id, map_date in driving_dates.items()
+        ])
+        session.add_all([
             DistanceDataSet(
                 id=set_id, potential_locations_set_id='locations', created_at=datetime(2026, 1, day),
-                **(wanted | changes),
+                **(wanted | {'driving_distance_set_id': 'unknown'} | changes),
             )
             for day, (set_id, changes) in enumerate(rows.items(), start=1)
         ])
         session.commit()
         query = Query(MagicMock())
         monkeypatch.setattr(query, 'get_session', lambda: session)
-
-        found = query.find_distance_data_sets(**wanted)
-
-        assert [distance_data_set.id for distance_data_set in found] == ['newer', 'older']
+        yield query
     engine.dispose()
 
 
-def test_get_map_source_date_returns_the_date_of_the_set(monkeypatch):
-    '''The date comes from the set with the given id.
+@pytest.mark.parametrize('driving, map_source_date, expected_ids', [
+    (True, None, ['unknown_newer', 'unknown_older']),
+    (True, '20250601', ['map_a']),
+    (True, '20260618', ['map_b']),
+    (True, '20200101', []),
+    (False, None, ['straight_line']),
+])
+def test_distance_data_sets_match_the_map_date_exactly(distance_query, driving, map_source_date, expected_ids):
+    '''Sets match on every value, newest first. With no map date, only sets whose map is not known match.'''
+    wanted = {
+        'census_year': '2020', 'location': 'testing', 'log_distance': False, 'driving': driving,
+        'map_source_date': map_source_date,
+    }
+    assert [found.id for found in distance_query.find_distance_data_sets(**wanted)] == expected_ids
 
-    The data is made up, in a local SQLite table, because no fixture holds driving_distance_sets rows.
-    '''
-    engine = create_engine('sqlite://')
-    DrivingDistancesSet.__table__.create(engine)
-    with Session(engine) as session:
-        session.add_all([
-            DrivingDistancesSet(id=set_id, census_year='2020', map_source_date=map_date, location='testing')
-            for set_id, map_date in [('old', '20250101'), ('new', '20260618')]
-        ])
-        session.commit()
-        query = Query(MagicMock())
-        monkeypatch.setattr(query, 'get_session', lambda: session)
+    newest = distance_query.get_distance_data_set(**wanted)
+    assert (newest.id if newest else None) == (expected_ids[0] if expected_ids else None)
 
-        assert query.get_map_source_date('old') == '20250101'
-    engine.dispose()
+
+def test_find_map_source_dates_lists_the_real_dates(distance_query):
+    '''The label for an unknown map is not in the list, because a config cannot ask for it.'''
+    assert distance_query.find_map_source_dates('2020', 'testing', False) == ['20250601', '20260618']
+
+
+def test_a_map_date_in_a_haversine_row_fails():
+    '''A database config gets the same map date check as a YAML file.'''
+    with pytest.raises(ValueError, match='map_source_date.*driving'):
+        _polling_model_config_from_row(driving=False, map_source_date='20260618')
+
+
+def test_the_map_date_is_part_of_the_config_id():
+    '''Two configs that differ only in the map date are two configs.'''
+    ids = {
+        ModelConfig(config_set='set', config_name='name', map_source_date=map_date).generate_id()
+        for map_date in (None, '20250601', '20260618')
+    }
+    assert len(ids) == 3

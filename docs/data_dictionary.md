@@ -35,6 +35,7 @@ Stores the configuration parameters used to generate optimization model output. 
 | capacity | FLOAT | NULLABLE | Multiplicative factor for the capacity constraint. Should be >= 1. Default: 1.0. If not paired with `fixed_capacity_site_number`, capacity varies with the number of precincts. |
 | driving | BOOLEAN | NULLABLE | If true, use driving distances (requires driving distance data). If false, use haversine (straight-line) distances. |
 | metric | STRING(256) | NULLABLE | The travel metric to optimize on: `haversine`, `driving_distance` or `driving_time`. Null for configs imported before this column existed; a model run then uses `driving_distance` if `driving` is true, otherwise `haversine`. |
+| map_source_date | STRING(8) | NULLABLE | For driving configs, the date (YYYYMMDD) of the map that the distances must come from. Null means old distances whose map is not known. |
 | fixed_capacity_site_number | INTEGER | NULLABLE | If set, holds the per-location capacity constant at this number of people, rather than varying with the number of open precincts. |
 | log_distance | BOOLEAN | NULLABLE | If true, the optimization uses the natural log of distances instead of raw distances. |
 | census_year | STRING(4) | NULLABLE | The census year for the distance source data. Default: `2020`. |

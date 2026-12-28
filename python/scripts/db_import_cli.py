@@ -100,6 +100,7 @@ def check_distance_data_set(query: Query, model_config: models.ModelConfig, dist
         location=model_config.location,
         log_distance=model_config.log_distance,
         driving=model_config.driving,
+        map_source_date=model_config.map_source_date,
     )
     if distance_data_set_id in [matching_set.id for matching_set in matching_sets]:
         return True
@@ -114,6 +115,8 @@ def check_distance_data_set(query: Query, model_config: models.ModelConfig, dist
         f'location {model_config.location}, census year {model_config.census_year}, '
         f'driving {model_config.driving}, log distance {model_config.log_distance}'
     )
+    if model_config.map_source_date:
+        settings += f', map date {model_config.map_source_date}'
     if matching_sets:
         print(f'These ids match ({settings}):')
         for matching_set in matching_sets:

@@ -40,7 +40,6 @@ from python.utils.ors_url import resolve_ors_url
 from python.utils.utils import (
     build_driving_distances_file_path,
     build_potential_locations_file_path,
-    find_newest_map_date,
     log_date_prefix,
 )
 
@@ -275,7 +274,7 @@ def main(argv=None):
         distance or duration — either ORS could not route it, or a requested row for
         it in the output CSV has a blank ``distance_m`` or ``duration_s`` that ORS could
         not fill; ``2`` when the state map and the routing graph come from
-        different maps. Exits via ``sys.exit(main())``
+        different maps, or when the config asks for another map. Exits via ``sys.exit(main())``
         from the if __name__ block.
     '''
     args = build_arg_parser().parse_args(argv)
@@ -318,14 +317,12 @@ def main(argv=None):
         else:
             _log_and_print('WARNING: the date of the map data is not known. The state map and the routing graph '
                            'have no date, or the graph is not on this computer.', log_fh)
-        newest_file_date = max(
-            find_newest_map_date(config.census_year, config.location, log_distance) or ''
-            for log_distance in (False, True)
-        )
-        if newest_file_date > (map_date or ''):
-            _log_and_print(f'WARNING: {config.location} already has driving distances from a newer map '
-                           f'({newest_file_date}). Model runs will use the newer file, and not the file that '
-                           'this command writes.', log_fh)
+        if config.map_source_date != map_date:
+            _log_and_print(f'ERROR: The map_source_date of the config is {config.map_source_date or "empty"}, but the '
+                           f'date of the routing graph is {map_date or "empty"}. This config could not use the '
+                           'distances. Give the config the date of the graph, or use a graph from the map that '
+                           'the config asks for.', log_fh)
+            return 2
 
         locations, source_ids, dest_ids = derive_origins_and_destinations(config)
         _log_and_print(f'origins: {len(source_ids)}, destinations: {len(dest_ids)}', log_fh)

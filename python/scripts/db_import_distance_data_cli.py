@@ -14,7 +14,7 @@ from python.database.query import Query
 
 from python.solver.model_data import build_distance_data
 from python.utils import is_int, log_date_prefix
-from python.solver.constants import DATA_SOURCE_DB, DEFAULT_MAP_SOURCE_DATE
+from python.solver.constants import DATA_SOURCE_DB
 from python.utils.environments import Environment, load_env
 from python.utils.directory_constants import DEFAULT_LOG_DIR
 
@@ -112,11 +112,8 @@ def main(args: argparse.Namespace):
 
     environment = load_env(args.environment)
 
-    if driving:
-        # Use the default date for driving distances
-        map_source_date = DEFAULT_MAP_SOURCE_DATE
-    else:
-        map_source_date = None
+    # Only old driving distances, whose map is not known, can be built for now.
+    map_source_date = None
     log_distance: bool = args.type == LOG
 
     if verbose:

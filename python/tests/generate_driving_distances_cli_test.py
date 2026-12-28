@@ -27,9 +27,9 @@ from python.utils.map_date import MapDateError
 
 @pytest.fixture(autouse=True)
 def checked_map_date():
-    '''Give every test a map date, so that no test reads the real maps and graphs on this computer.'''
+    '''Give every test an old map with no date, so that no test reads the real maps and graphs on this computer.'''
     with patch(
-        'python.scripts.generate_driving_distances_cli.get_checked_map_date', return_value='20260618',
+        'python.scripts.generate_driving_distances_cli.get_checked_map_date', return_value=None,
     ) as mock_date:
         yield mock_date
 
@@ -147,7 +147,7 @@ class TestMain:
     def test_writes_csv_at_expected_path(self, mock_cfg_cls, mock_derive, mock_build, unused_mock_reach, tmp_path):
         del unused_mock_reach
         mock_cfg_cls.load_config.return_value = MagicMock(
-            location='testing', census_year='2020',
+            location='testing', census_year='2020', map_source_date=None,
             config_file_path=str(tmp_path / 'cfg.yaml'),
         )
         mock_derive.return_value = (
@@ -195,7 +195,7 @@ class TestResumeBehavior:
         '''When the output CSV exists, only the remaining pairs are sent to build_distance_matrix.'''
         del unused_mock_reach
         mock_cfg_cls.load_config.return_value = MagicMock(
-            location='testing', census_year='2020',
+            location='testing', census_year='2020', map_source_date=None,
             config_file_path=str(tmp_path / 'cfg.yaml'),
         )
         mock_derive.return_value = (
@@ -246,7 +246,7 @@ class TestResumeBehavior:
         '''When every requested pair is already in the output CSV, build_distance_matrix is never called.'''
         del unused_mock_reach
         mock_cfg_cls.load_config.return_value = MagicMock(
-            location='testing', census_year='2020',
+            location='testing', census_year='2020', map_source_date=None,
             config_file_path=str(tmp_path / 'cfg.yaml'),
         )
         mock_derive.return_value = (
@@ -287,7 +287,7 @@ class TestResumeBehavior:
         '''A complete file with no duration_s column is fetched again and rewritten with durations.'''
         del unused_mock_reach
         mock_cfg_cls.load_config.return_value = MagicMock(
-            location='testing', census_year='2020',
+            location='testing', census_year='2020', map_source_date=None,
             config_file_path=str(tmp_path / 'cfg.yaml'),
         )
         mock_derive.return_value = (
@@ -340,7 +340,7 @@ class TestResumeBehavior:
         with all four columns and the run exits non-zero.'''
         del unused_mock_reach
         mock_cfg_cls.load_config.return_value = MagicMock(
-            location='testing', census_year='2020',
+            location='testing', census_year='2020', map_source_date=None,
             config_file_path=str(tmp_path / 'cfg.yaml'),
         )
         mock_derive.return_value = (
@@ -395,7 +395,7 @@ class TestUnroutedOriginReporting:
         del unused_mock_reach
         #configure mocks: config, an origin that never gets routed, one good pair
         mock_cfg_cls.load_config.return_value = MagicMock(
-            location='testing', census_year='2020',
+            location='testing', census_year='2020', map_source_date=None,
             config_file_path=str(tmp_path / 'cfg.yaml'),
         )
         mock_derive.return_value = (
@@ -455,7 +455,7 @@ class TestUnroutedOriginReporting:
             columns=['id_orig', 'id_dest', 'distance_m', 'duration_s'],
         )
         mock_cfg_cls.load_config.return_value = MagicMock(
-            location='testing', census_year='2020',
+            location='testing', census_year='2020', map_source_date=None,
             config_file_path=str(tmp_path / 'cfg.yaml'),
         )
         mock_derive.return_value = (
@@ -517,7 +517,7 @@ class TestUnroutedOriginReporting:
             columns=['id_orig', 'id_dest', 'distance_m', 'duration_s'],
         )
         mock_cfg_cls.load_config.return_value = MagicMock(
-            location='testing', census_year='2020',
+            location='testing', census_year='2020', map_source_date=None,
             config_file_path=str(tmp_path / 'cfg.yaml'),
         )
         mock_derive.return_value = (
@@ -602,7 +602,8 @@ class TestRowsThatThisRunDidNotRequest:
             patch(f'{cli}.build_driving_distances_file_path', return_value=str(output_path)),
         ):
             mock_config_class.load_config.return_value = MagicMock(
-                location='testing', census_year='2020', config_file_path=str(tmp_path / 'cfg.yaml'),
+                location='testing', census_year='2020', map_source_date=None,
+                config_file_path=str(tmp_path / 'cfg.yaml'),
             )
             exit_code = main(['--testing', '-l', 'cfg.yaml', '--logdir', str(tmp_path / 'logs')])
         return exit_code, pd.read_csv(output_path)
@@ -672,7 +673,7 @@ class TestStateResolution:
         '''
         del unused_mock_reach
         mock_cfg_cls.load_config.return_value = MagicMock(
-            location='Gwinnett_County_GA', census_year='2020',
+            location='Gwinnett_County_GA', census_year='2020', map_source_date=None,
             config_file_path=str(tmp_path / 'cfg.yaml'),
         )
         mock_derive.return_value = (
@@ -711,7 +712,7 @@ class TestStateResolution:
         '''
         del unused_mock_reach
         mock_cfg_cls.load_config.return_value = MagicMock(
-            location='testing', census_year='2020',
+            location='testing', census_year='2020', map_source_date=None,
             config_file_path=str(tmp_path / 'cfg.yaml'),
         )
         mock_derive.return_value = (
@@ -744,7 +745,7 @@ class TestStateResolution:
         '''No --testing, config.location='testing' -> exit 2 with actionable error.'''
         del unused_mock_reach
         mock_cfg_cls.load_config.return_value = MagicMock(
-            location='testing', census_year='2020',
+            location='testing', census_year='2020', map_source_date=None,
             config_file_path='/tmp/cfg.yaml',
         )
         with pytest.raises(SystemExit) as exc_info:
@@ -759,10 +760,13 @@ class TestStateResolution:
 class TestMapDate:
     '''The map date check in main. map_date_test.py tests the check itself.'''
 
+    config_date = None
+
     def _run_main(self, mock_cfg_cls, mock_derive, mock_build, tmp_path, location='Gwinnett_County_GA', flags=()):
         '''Run main for one origin and one destination, with all files in tmp_path.'''
         mock_cfg_cls.load_config.return_value = MagicMock(
-            location=location, census_year='2020', config_file_path=str(tmp_path / 'cfg.yaml'),
+            location=location, census_year='2020', map_source_date=self.config_date,
+            config_file_path=str(tmp_path / 'cfg.yaml'),
         )
         mock_derive.return_value = ({'a': [-84.0, 33.9], 'x': [-84.1, 34.0]}, ['a'], ['x'])
         mock_build.return_value = pd.DataFrame({
@@ -787,6 +791,27 @@ class TestMapDate:
         assert not mock_build.called
         assert not (tmp_path / 'out.csv').exists()
 
+    @pytest.mark.parametrize('config_date, graph_date, expected_message', [
+        (
+            '20260618', '20270101',
+            'map_source_date of the config is 20260618, but the date of the routing graph is 20270101',
+        ),
+        ('20260618', None, 'map_source_date of the config is 20260618, but the date of the routing graph is empty'),
+        (None, '20260618', 'map_source_date of the config is empty, but the date of the routing graph is 20260618'),
+    ])
+    def test_stops_when_the_config_asks_for_another_map(
+            self, mock_cfg_cls, mock_derive, mock_build, unused_mock_reach, tmp_path, capsys, checked_map_date,
+            config_date, graph_date, expected_message):
+        '''The config could not use the distances of this graph, so the CLI stops before it fetches any.'''
+        del unused_mock_reach
+        self.config_date = config_date
+        checked_map_date.return_value = graph_date
+
+        assert self._run_main(mock_cfg_cls, mock_derive, mock_build, tmp_path) == 2
+
+        assert expected_message in capsys.readouterr().out
+        assert not mock_build.called
+
     def test_continues_with_a_warning_when_there_is_no_date(
             self, mock_cfg_cls, mock_derive, mock_build, unused_mock_reach, tmp_path, capsys, checked_map_date):
         '''An old state has no date. The run continues.'''
@@ -804,29 +829,12 @@ class TestMapDate:
             location, flags):
         '''The state comes from the location, or is georgia with --testing.'''
         del unused_mock_reach
+        self.config_date = '20260618'
+        checked_map_date.return_value = '20260618'
         assert self._run_main(mock_cfg_cls, mock_derive, mock_build, tmp_path, location, flags) == 0
         checked_map_date.assert_called_once_with('georgia')
         self.mock_path.assert_called_once_with('20260618', location)
         assert 'map date: 20260618' in capsys.readouterr().out
-
-    @pytest.mark.parametrize('graph_date, newest_file_date, warns', [
-        ('20260618', '20270101', True),
-        (None, '20270101', True),
-        ('20260618', '20260618', False),
-        ('20260618', '20250101', False),
-        ('20260618', None, False),
-    ])
-    def test_warns_when_runs_will_use_a_newer_file(
-            self, mock_cfg_cls, mock_derive, mock_build, unused_mock_reach, tmp_path, capsys, checked_map_date,
-            graph_date, newest_file_date, warns):
-        '''A run uses the newest map date, so a file from an older map would not be used.'''
-        del unused_mock_reach
-        checked_map_date.return_value = graph_date
-        with patch(
-            'python.scripts.generate_driving_distances_cli.find_newest_map_date', return_value=newest_file_date,
-        ):
-            assert self._run_main(mock_cfg_cls, mock_derive, mock_build, tmp_path) == 0
-        assert ('Model runs will use the newer file' in capsys.readouterr().out) == warns
 
 
 class TestInContainerHealthCheck:

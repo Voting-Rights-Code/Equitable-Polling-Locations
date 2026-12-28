@@ -17,7 +17,7 @@ from python.solver.model_data import get_distance_data
 from python.solver.model_run import ModelRun
 from python.tests.constants import TESTING_DRIVING_DISTANCES_PATH, TESTING_POTENTIAL_LOCATIONS_PATH
 from python.utils import (
-    build_distance_file_path, build_driving_distances_file_path, find_newest_finished_map_date, find_newest_map_date,
+    build_distance_file_path, build_driving_distances_file_path, find_local_map_dates,
 )
 
 LOCATION = 'testing'
@@ -63,29 +63,26 @@ def test_raw_driving_file_name(map_date, expected):
     assert build_driving_distances_file_path(map_date, LOCATION).endswith(f'/{expected}')
 
 
-def test_newest_map_date_looks_at_raw_and_finished_files(data_folders):
-    '''The newest date can be in either folder. Only exact names count.'''
+def test_find_local_map_dates_looks_at_raw_and_finished_files(data_folders):
+    '''The dates come from both folders, without repeats. Only exact names count.'''
     driving_dir, polling_dir = data_folders
     (driving_dir / 'testing_driving_distances.csv').touch()
-    assert find_newest_map_date('2020', LOCATION, False) is None
+    assert find_local_map_dates('2020', LOCATION, False) == []
 
+    (driving_dir / f'testing_driving_distances_{NEW_MAP}.csv').touch()
+    (driving_dir / f'testing_driving_distances_{NEW_MAP}_copy.csv').touch()
     (driving_dir / f'testing_driving_distances_{OLD_MAP}.csv').touch()
-    (driving_dir / 'testing_driving_distances_20270101_copy.csv').touch()
+    (polling_dir / f'testing_driving_distances_2020_{NEW_MAP}.csv').touch()
     (polling_dir / 'testing_driving_distances_2010_20270101.csv').touch()
     (polling_dir / 'testing_driving_distances_2020_20270101_log.csv').touch()
-    assert find_newest_map_date('2020', LOCATION, False) == OLD_MAP
-    assert find_newest_finished_map_date('2020', LOCATION, False) is None
-
-    (polling_dir / f'testing_driving_distances_2020_{NEW_MAP}.csv').touch()
-    assert find_newest_map_date('2020', LOCATION, False) == NEW_MAP
-    assert find_newest_finished_map_date('2020', LOCATION, False) == NEW_MAP
+    assert find_local_map_dates('2020', LOCATION, False) == [OLD_MAP, NEW_MAP]
 
 
-def test_newest_map_date_is_none_without_folders(tmp_path, monkeypatch):
-    '''A location with no folders has no map date.'''
+def test_find_local_map_dates_without_folders(tmp_path, monkeypatch):
+    '''A location with no folders has no map dates.'''
     monkeypatch.setattr('python.utils.utils.DRIVING_DIR', str(tmp_path))
     monkeypatch.setattr('python.utils.utils.POLLING_DIR', str(tmp_path))
-    assert find_newest_map_date('2020', 'Nowhere_GA', False) is None
+    assert find_local_map_dates('2020', 'Nowhere_GA', False) == []
 
 
 def write_raw_file(folder, map_date, added_meters):
@@ -97,58 +94,95 @@ def write_raw_file(folder, map_date, added_meters):
     return raw_df
 
 
-def test_local_run_builds_and_uses_the_newest_map(data_folders, testing_config_driving, capsys):
-    '''A run ignores an old finished file, and builds a new one from the newest raw file.'''
+@pytest.mark.parametrize('map_date, date_suffix, added_meters', [
+    (None, '', 0), (OLD_MAP, f'_{OLD_MAP}', 1000), (NEW_MAP, f'_{NEW_MAP}', 5000),
+])
+def test_local_run_uses_only_the_map_of_its_config(
+    data_folders, testing_config_driving, capsys, map_date, date_suffix, added_meters,
+):
+    '''Three raw files exist. The run builds and uses the one for its map date, or the undated one with no date.'''
     driving_dir, polling_dir = data_folders
-    write_raw_file(driving_dir, None, 0)
-    write_raw_file(driving_dir, OLD_MAP, 1000)
-    raw_df = write_raw_file(driving_dir, NEW_MAP, 5000)
-    # A run that reads this file fails, because it is empty.
-    (polling_dir / 'testing_driving_distances_2020.csv').touch()
+    for file_date, file_added_meters in [(None, 0), (OLD_MAP, 1000), (NEW_MAP, 5000)]:
+        write_raw_file(driving_dir, file_date, file_added_meters)
+    raw_df = pd.read_csv(TESTING_DRIVING_DISTANCES_PATH, dtype={'id_orig': str, 'id_dest': str})
+    config = copy.copy(testing_config_driving)
+    config.map_source_date = map_date
 
-    with pytest.warns(UserWarning, match=f'{NEW_MAP}.csv not found. Creating it.'):
-        distance_df = ModelRun(testing_config_driving, log=True).run_setup.distance_df
+    with pytest.warns(UserWarning, match=f'2020{date_suffix}.csv not found. Creating it.'):
+        distance_df = ModelRun(config, log=True).run_setup.distance_df
 
-    finished_file = polling_dir / f'testing_driving_distances_2020_{NEW_MAP}.csv'
-    assert finished_file.exists()
+    finished_file = polling_dir / f'testing_driving_distances_2020{date_suffix}.csv'
+    assert list(polling_dir.glob('testing_driving*')) == [finished_file]
     assert str(finished_file) in capsys.readouterr().out
     merged = distance_df.merge(raw_df, on=['id_orig', 'id_dest'], suffixes=('_run', '_raw'))
     assert len(merged) > 0
-    assert merged['distance_m_run'].tolist() == pytest.approx(merged['distance_m_raw'].tolist(), abs=0.01)
+    added = merged['distance_m_run'] - merged['distance_m_raw']
+    assert added.tolist() == pytest.approx([added_meters] * len(merged), abs=0.01)
 
 
-def test_local_run_stops_when_the_newest_file_is_not_complete(data_folders, testing_config_driving):
-    '''A run does not go back to an older map when the newest raw file has missing pairs.'''
-    driving_dir, _ = data_folders
-    write_raw_file(driving_dir, OLD_MAP, 0)
-    write_raw_file(driving_dir, NEW_MAP, 0).head(5).to_csv(
-        driving_dir / f'testing_driving_distances_{NEW_MAP}.csv', index=False,
-    )
-    with pytest.warns(UserWarning, match='Creating it'), pytest.raises(ValueError):
-        _ = ModelRun(testing_config_driving).run_setup
+@pytest.mark.parametrize('map_date, file_dates, listed_dates', [
+    (None, [OLD_MAP, NEW_MAP], f'{OLD_MAP}, {NEW_MAP}'),
+    (OLD_MAP, [None, NEW_MAP], NEW_MAP),
+    (OLD_MAP, [], 'none'),
+])
+def test_local_run_stops_without_the_map_of_its_config(
+    data_folders, testing_config_driving, map_date, file_dates, listed_dates,
+):
+    '''A run does not use another map. The error lists the dates to choose from.'''
+    driving_dir, polling_dir = data_folders
+    for file_date in file_dates:
+        write_raw_file(driving_dir, file_date, 0)
+    config = copy.copy(testing_config_driving)
+    config.map_source_date = map_date
+
+    with pytest.raises(ValueError, match=f'Map dates found: {listed_dates}'):
+        _ = ModelRun(config).run_setup
+    assert not list(polling_dir.glob('testing_driving*'))
 
 
-def test_database_run_saves_the_download_under_its_map_date(data_folders, testing_config_driving):
-    '''The first run downloads, and names the file with the date of the driving set. The next run reads the file.
+@pytest.mark.parametrize('map_date, date_suffix', [(None, ''), (NEW_MAP, f'_{NEW_MAP}')])
+def test_database_run_saves_the_download_under_the_map_date_of_its_config(data_folders, map_date, date_suffix):
+    '''The first run downloads and names the file. The next run reads the file. A file of another map is ignored.
 
-    The database is a stand-in, so this does not check the real query for the date.
+    The database is a stand-in. query_test.py tests the search by map date.
     '''
     _, polling_dir = data_folders
+    (polling_dir / f'testing_driving_distances_2020_{OLD_MAP}.csv').touch()
     downloaded_df = pd.DataFrame({
         'id_orig': ['1'], 'id_dest': ['a'], 'distance_m': [1.0], 'distance_data_set_id': ['set-id'],
     })
+    asked_dates = []
+
+    def get_distance_data_set(*_args, map_source_date):
+        asked_dates.append(map_source_date)
+        return SimpleNamespace(id='set-id')
+
     query = SimpleNamespace(
-        get_distance_data_set=lambda *_args: SimpleNamespace(id='set-id', driving_distance_set_id='driving-id'),
+        get_distance_data_set=get_distance_data_set,
         get_distance_data=lambda distance_data_set_id: downloaded_df.copy(),
-        get_map_source_date=lambda driving_distance_set_id: {'driving-id': NEW_MAP}[driving_distance_set_id],
     )
-    config = copy.copy(testing_config_driving)
     arguments = {
-        'data_source': 'db', 'census_year': config.census_year, 'location': config.location,
-        'log_distance': False, 'driving': True,
+        'data_source': 'db', 'census_year': '2020', 'location': LOCATION, 'log_distance': False, 'driving': True,
+        'map_source_date': map_date,
     }
 
     assert get_distance_data(**arguments, query=query).distance_data_set_id == 'set-id'
-    assert (polling_dir / f'testing_driving_distances_2020_{NEW_MAP}.csv').exists()
+    assert asked_dates == [map_date]
+    assert (polling_dir / f'testing_driving_distances_2020{date_suffix}.csv').exists()
 
     assert get_distance_data(**arguments, query=None).distance_df['distance_m'].tolist() == [1.0]
+
+
+def test_database_run_stops_without_the_map_of_its_config(data_folders, testing_config_driving):
+    '''The error lists the dates that the database has. The database is a stand-in.'''
+    del data_folders
+    config = copy.copy(testing_config_driving)
+    config.data_source = 'db'
+    model_run = ModelRun(config)
+    model_run.__dict__['_query'] = SimpleNamespace(
+        get_distance_data_set=lambda *_args, **_kwargs: None,
+        find_map_source_dates=lambda *_args: [OLD_MAP, NEW_MAP],
+    )
+
+    with pytest.raises(ValueError, match=f'Map dates found: {OLD_MAP}, {NEW_MAP}'):
+        _ = model_run.run_setup

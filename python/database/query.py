@@ -20,7 +20,10 @@ from sqlalchemy.orm import sessionmaker as SessionMaker
 
 from google.cloud import bigquery
 
-from python.solver.model_config import PollingModelConfig, check_driving_and_metric, fill_config_defaults
+from python.solver.constants import UNKNOWN_MAP_SOURCE_DATE
+from python.solver.model_config import (
+    PollingModelConfig, check_driving_and_metric, check_map_source_date, fill_config_defaults,
+)
 from python import utils
 
 from python.utils.environments import Environment
@@ -178,7 +181,7 @@ class Query:
             The PollingModelConfig, with db_id set to the id of the row.
 
         Raises:
-            ValueError: When the row fails check_driving_and_metric.
+            ValueError: When the row fails check_driving_and_metric or check_map_source_date.
         '''
 
         column_names = [column.name for column in config.__table__.columns]
@@ -193,6 +196,7 @@ class Query:
         config_label = f'Database config {config.config_set}/{config.config_name} (id {config.id})'
         model_config_dict = fill_config_defaults(model_config_dict, config_label)
         check_driving_and_metric(model_config_dict, config_label)
+        check_map_source_date(model_config_dict, config_label)
 
         polling_model_config = PollingModelConfig(**model_config_dict)
         polling_model_config.db_id = config.id
@@ -319,11 +323,6 @@ class Query:
         columns = row._asdict()
         del columns['rn']
         return models.DrivingDistancesSet(**columns)
-
-
-    def get_map_source_date(self, driving_distance_set_id: str) -> str:
-        '''Return the date of the map data (YYYYMMDD) of a driving distance set.'''
-        return self.get_session().get(models.DrivingDistancesSet, driving_distance_set_id).map_source_date
 
 
     def get_driving_distances(self, driving_distance_set_id: str) -> pd.DataFrame:
@@ -455,40 +454,27 @@ class Query:
         location: str,
         log_distance: bool,
         driving: bool,
+        map_source_date: str | None = None,
     ) -> models.DistanceDataSet:
-        session = self.get_session()
+        '''Find the latest upload of the distance data for these values.
 
-        subquery = select(
-            models.DistanceDataSet,
-            func.
-                row_number().
-                over(
-                    partition_by=[
-                        models.DistanceDataSet.census_year,
-                        models.DistanceDataSet.location,
-                        models.DistanceDataSet.log_distance,
-                        models.DistanceDataSet.driving,
-                    ],
-                    order_by=desc(models.DistanceDataSet.created_at)).
-                label('rn')
-        ).subquery()
+        The map date must match exactly. This never chooses between maps. The same data can be uploaded
+        more than once, for example after a change to the potential locations.
 
-        query = select(subquery).where(
-            subquery.c.census_year == census_year,
-            subquery.c.location == location,
-            subquery.c.log_distance == log_distance,
-            subquery.c.driving == driving,
-            subquery.c.rn == 1
+        Args:
+            census_year: The census year of the config.
+            location: The location of the config.
+            log_distance: Whether the config uses log distance.
+            driving: Whether the config uses driving distances.
+            map_source_date: The map date (YYYYMMDD) of a driving config. None finds a set whose map is not known.
+
+        Returns:
+            The latest matching upload, or None if there is none.
+        '''
+        matching_sets = self.find_distance_data_sets(
+            census_year, location, log_distance, driving, map_source_date,
         )
-
-        row = session.execute(query).fetchone()
-
-        if not row:
-            return None
-
-        columns = row._asdict()
-        del columns['rn']
-        return models.DistanceDataSet(**columns)
+        return matching_sets[0] if matching_sets else None
 
 
     def find_distance_data_sets(
@@ -497,6 +483,7 @@ class Query:
         location: str,
         log_distance: bool,
         driving: bool,
+        map_source_date: str | None = None,
     ) -> List[models.DistanceDataSet]:
         '''Find every distance data set that a config with these values could have used.
 
@@ -505,16 +492,41 @@ class Query:
             location: The location of the config.
             log_distance: Whether the config uses log distance.
             driving: Whether the config uses driving distances.
+            map_source_date: The map date (YYYYMMDD) of a driving config. None finds the sets whose map is not known.
 
         Returns:
             The matching sets, newest first. The list is empty if there are none.
         '''
-        return self.get_session().query(models.DistanceDataSet).filter(
+        query = self.get_session().query(models.DistanceDataSet)
+        if driving:
+            query = query.join(
+                models.DrivingDistancesSet,
+                models.DrivingDistancesSet.id == models.DistanceDataSet.driving_distance_set_id,
+            ).filter(models.DrivingDistancesSet.map_source_date == (map_source_date or UNKNOWN_MAP_SOURCE_DATE))
+
+        return query.filter(
             models.DistanceDataSet.census_year == census_year,
             models.DistanceDataSet.location == location,
             models.DistanceDataSet.log_distance == log_distance,
             models.DistanceDataSet.driving == driving,
         ).order_by(desc(models.DistanceDataSet.created_at)).all()
+
+
+    def find_map_source_dates(self, census_year: str, location: str, log_distance: bool) -> List[str]:
+        '''List the map dates (YYYYMMDD) that a driving config could ask for, oldest first.
+
+        Only for the error message of a run that does not find its map. No run chooses a map from this list.
+        '''
+        rows = self.get_session().query(models.DrivingDistancesSet.map_source_date).join(
+            models.DistanceDataSet,
+            models.DrivingDistancesSet.id == models.DistanceDataSet.driving_distance_set_id,
+        ).filter(
+            models.DistanceDataSet.census_year == census_year,
+            models.DistanceDataSet.location == location,
+            models.DistanceDataSet.log_distance == log_distance,
+            models.DrivingDistancesSet.map_source_date != UNKNOWN_MAP_SOURCE_DATE,
+        ).distinct().all()
+        return sorted(row.map_source_date for row in rows)
 
 
     def get_distance_data(

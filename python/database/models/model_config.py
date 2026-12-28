@@ -97,6 +97,10 @@ class ModelConfig(ModelBase):
     'driving_distance', or 'driving_time'. Nullable for back-compat with
     configs imported before the metric field existed. '''
 
+    map_source_date: str = Column(String(8), nullable=True)
+    ''' For driving configs, the date (YYYYMMDD) of the map that the distances must come from.
+    Null means old distances whose map is not known. '''
+
     created_at: DateTime = Column(DateTime, nullable=False, default=current_time_utc)
     ''' The DateTime this model config was created. '''
 

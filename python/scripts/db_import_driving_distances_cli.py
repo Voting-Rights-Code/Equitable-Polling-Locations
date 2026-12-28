@@ -12,7 +12,7 @@ from python.database.imports import csv_to_bigquery, ImportResult, print_all_imp
 
 from python.utils import is_int, log_date_prefix
 from python.utils.environments import Environment, load_env
-from python.utils.utils import build_driving_distances_file_path, find_newest_raw_map_date
+from python.utils.utils import build_driving_distances_file_path
 from python.utils.directory_constants import DEFAULT_LOG_DIR
 
 IMPORT_ERROR_LOG_FILE='driving_distance_import_errors.csv'
@@ -81,7 +81,7 @@ def main(args: argparse.Namespace):
     for i, location in enumerate(locations):
         query = Query(environment)
 
-        distance_file_path = build_driving_distances_file_path(find_newest_raw_map_date(location), location)
+        distance_file_path = build_driving_distances_file_path(None, location)
 
         print(f'Loading [{i+1}/{num_imports}] {distance_file_path}')
 

@@ -20,15 +20,17 @@ class _FakeQuery:
 
     distance_data_sets: list[SimpleNamespace] = []
     created_runs: list[dict] = []
+    wanted_map_dates: list[str] = []
 
     def __init__(self, unused_environment):
         pass
 
     def create_db_model_config(self, config_source, *unused_overrides):
-        columns = ('config_set', 'config_name', 'location', 'census_year', 'driving', 'log_distance')
+        columns = ('config_set', 'config_name', 'location', 'census_year', 'driving', 'log_distance', 'map_source_date')
         return SimpleNamespace(id='config_1', **{column: getattr(config_source, column) for column in columns})
 
-    def find_distance_data_sets(self, **wanted):
+    def find_distance_data_sets(self, map_source_date=None, **wanted):
+        self.wanted_map_dates.append(map_source_date)
         return [
             distance_data_set for distance_data_set in self.distance_data_sets
             if all(getattr(distance_data_set, column) == value for column, value in wanted.items())
@@ -76,6 +78,7 @@ def fixture_fake_query(monkeypatch, tmp_path):
         monkeypatch.setattr(db_import_cli.imports, name, lambda *args, **kwargs: SimpleNamespace(success=True))
     monkeypatch.setattr(_FakeQuery, 'distance_data_sets', [_distance_data_set()])
     monkeypatch.setattr(_FakeQuery, 'created_runs', [])
+    monkeypatch.setattr(_FakeQuery, 'wanted_map_dates', [])
     monkeypatch.setattr(db_import_cli, 'Query', _FakeQuery)
     return _FakeQuery
 
@@ -176,3 +179,17 @@ def test_import_stops_when_git_has_no_name(fake_query, monkeypatch, tmp_path, ca
     assert exit_info.value.code == 1
     assert 'the reason from git' in capsys.readouterr().out
     assert not fake_query.created_runs
+
+
+def test_import_looks_for_sets_with_the_map_date_of_the_config(fake_query, tmp_path, capsys):
+    ''' A config with a map date can only be linked to distance data from that map. '''
+    with open(TESTING_CONFIG_DRIVING, encoding='utf-8') as config_file:
+        config_text = config_file.read()
+    config_path = tmp_path / 'testing_config_driving.yaml'
+    config_path.write_text(f"{config_text}\nmap_source_date: '20260618'\n")
+
+    with pytest.raises(SystemExit):
+        db_import_cli.main(_main_args(tmp_path, [str(config_path)]))
+
+    assert fake_query.wanted_map_dates == ['20260618']
+    assert 'map date 20260618' in capsys.readouterr().out

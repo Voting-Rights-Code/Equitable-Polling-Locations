@@ -170,7 +170,7 @@ new_range:
 
 The following fields are defined in the `PollingModelConfig` class (see `python/solver/model_config.py`). When configs are uploaded to the database, `id` and `created_at` fields are generated automatically. For database column-level details, see the `model_configs` table in the [data dictionary](data_dictionary.md).
 
-Four fields get their default when they are missing or empty: `driving`, `log_distance`, `metric` and `penalized_sites`. The rule is the same for a YAML file and for a config in the database, so configs made before a field existed still load.
+Five fields get their default when they are missing or empty: `driving`, `log_distance`, `map_source_date`, `metric` and `penalized_sites`. The rule is the same for a YAML file and for a config in the database, so configs made before a field existed still load.
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
@@ -192,6 +192,7 @@ Four fields get their default when they are missing or empty: `driving`, `log_di
 | fixed_capacity_site_number | int | No | `null` | If set, holds per-location capacity constant at this number of people, rather than varying with the number of open precincts. |
 | driving | bool | No | `false` | If `true`, use driving distances (requires driving distance data to be available). If `false`, use haversine (straight-line) distances. When `true`, `bad_types` must include `bg_centroid`. See `metric`. |
 | metric | str | No | `driving_distance` if `driving` is `true`, otherwise `haversine` | Choice between `haversine`, `driving_distance` and `driving_time`. A consistency check enforces that `driving` is false if and only if the metric is haversine. |
+| map_source_date | str | No | `null` | For driving configs only. The date (YYYYMMDD, in quotes) of the map that the distances must come from, for example `'20260618'`. It is the date in the name of the driving distance file. The run stops if there are no distances from that map. If `null`, the run uses only old distances whose map is not known: a file with no date in its name, or a database set with the label `20250101`. A run never chooses a map by itself. |
 | log_distance | bool | No | `false` | If `true`, the optimization uses the natural log of distances instead of raw distances. |
 
 
@@ -202,7 +203,7 @@ Driving distance data is only required when the config parameter `driving` is se
 **File path:** `datasets/driving/<Location>/<Location>_driving_distances_<map date>.csv`
 **Example:** `datasets/driving/Gwinnett_County_GA/Gwinnett_County_GA_driving_distances_20260618.csv`
 
-The map date (YYYYMMDD) is the date of the OpenStreetMap data that made the distances. If there is more than one file, the newest map date is used. Older files have no date in their name. They still work, and count as the oldest.
+The map date (YYYYMMDD) is the date of the OpenStreetMap data that made the distances. A run uses only the file with the `map_source_date` of its config. Older files have no date in their name, because their map is not known. A run uses such a file only if its config has no `map_source_date`.
 
 If running the model from the database, use `python run.py db_import_driving_distances_cli` to upload the data to the cloud. See [database](database.md) for details.
 

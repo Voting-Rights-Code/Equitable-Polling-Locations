@@ -11,7 +11,7 @@ import pandas as pd
 from .model_solver import solve_model
 
 from python.database.query import Query
-from python.utils import build_distance_file_path, find_newest_map_date
+from python.utils import build_distance_file_path, build_driving_distances_file_path, find_local_map_dates
 from python.utils.directory_constants import RESULTS_BASE_DIR
 
 from .constants import DISTANCE_ID_DEST, DISTANCE_ID_ORIG, DATA_SOURCE_CSV
@@ -23,6 +23,7 @@ from .model_data import (
     alpha_min,
     apply_metric,
     build_distance_data,
+    describe_missing_map,
     filter_distance_data,
     get_distance_data,
 )
@@ -149,22 +150,26 @@ class ModelRun():
 
         # If we are using local files, build the source data if it doesn't already exist
         if self._config.data_source == DATA_SOURCE_CSV:
-            # A run always uses the newest map, so that distances from an old map are not used by accident.
-            map_source_date = None
-            if self._config.driving:
-                map_source_date = find_newest_map_date(
-                    self._config.census_year, self._config.location, self._config.log_distance,
-                )
             source_path = build_distance_file_path(
                 self._config.census_year,
                 self._config.location,
                 self._config.driving,
                 self._config.log_distance,
-                map_source_date,
+                self._config.map_source_date,
             )
 
             # Check if the local source file exists for the call get_distance_data below, if it doesn't then build it
             if not os.path.exists(source_path):
+                raw_path = build_driving_distances_file_path(self._config.map_source_date, self._config.location)
+                if self._config.driving and not os.path.exists(raw_path):
+                    # Never use another map instead: the config must show which map a run used.
+                    raise ValueError(describe_missing_map(
+                        self._config.location,
+                        self._config.map_source_date,
+                        find_local_map_dates(
+                            self._config.census_year, self._config.location, self._config.log_distance,
+                        ),
+                    ))
                 warnings.warn(f'File {source_path} not found. Creating it.')
                 build_distance_data(
                     data_source=DATA_SOURCE_CSV,
@@ -172,7 +177,7 @@ class ModelRun():
                     location=self._config.location,
                     driving=self._config.driving,
                     log_distance=self._config.log_distance,
-                    map_source_date=map_source_date,
+                    map_source_date=self._config.map_source_date,
                 )
         else:
             # Force evaluates _query to create a Query instance in order to get the polling locations from the database
@@ -186,6 +191,7 @@ class ModelRun():
             driving=self._config.driving,
             query=query,
             log=self._log,
+            map_source_date=self._config.map_source_date,
         )
 
         distance_data_set_id = distance_data.distance_data_set_id

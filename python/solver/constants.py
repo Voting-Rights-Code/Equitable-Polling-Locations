@@ -148,4 +148,5 @@ SOLVER_PENALTY = 'penalty'
 
 # This is the default map source date used for model runs until we implement a way to specify map source date in the
 # model config.
-DEFAULT_MAP_SOURCE_DATE = '20250101'
+# The database label for driving distances whose map is not known. It is not the date of a map.
+UNKNOWN_MAP_SOURCE_DATE = '20250101'
