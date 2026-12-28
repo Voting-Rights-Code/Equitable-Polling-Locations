@@ -90,6 +90,8 @@ Example of importing the latest Contained_in_Madison_City_of_WI and Gwinnett_Cou
 python run.py db_import_driving_distances_cli 2020 Contained_in_Madison_City_of_WI Gwinnett_County_GA
 ```
 
+The import stores the map date that is in the file name. A file with no date is stored with `20250101`, which is the label for an unknown map. If a location has files from more than one map, the import stops before it writes anything, and lists the dates. Then choose one with `--map-source-date`, for example `--map-source-date 20260618`, or `--map-source-date none` for the file with no date.
+
 Any errors importing will be written to the screen as well as the logs directory (by default) to the file `.../logs/<timestamp>_driving_distance_import_errors.csv`.
 
 
@@ -120,6 +122,8 @@ Example of building and importing the latest Contained_in_Madison_City_of_WI and
 ```bash
 python run.py db_import_distance_data_cli -d -t log 2020 Contained_in_Madison_City_of_WI Gwinnett_County_GA
 ```
+
+If the database has driving distances from more than one map for a location, choose one with `--map-source-date`, as for the driving distance import. A config uses this data only if its `map_source_date` is the same date, or is empty when the map is not known.
 
 Any errors importing will be written to the screen as well as the logs directory (by default) to the file `.../logs/<timestamp>_distance_data_import_errors.csv`.
 

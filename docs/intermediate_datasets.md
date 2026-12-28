@@ -22,7 +22,8 @@ A few notes:
             * Census year
             * list of locations to be created
             * -t : type of distance. `linear` (default) or `log`
-            * -d : map date for driving distances (if driving distances desired)
+            * -d : use driving distances
+            * --map-source-date : the map date (YYYYMMDD) of the driving distances, or `none` if the map is not known. Only needed when a location has more than one map in the database
 
 ### **Distances and demographic data**:
 This is the main data set that the optimizer uses. It includes polling locations from previous years, potential polling locations, and block group centroids, distances from block centroids to the above, and the demographic information for each census block.

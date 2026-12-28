@@ -8,11 +8,14 @@ import sys
 
 from python.database.models import DrivingDistance
 from python.database.query import Query
-from python.database.imports import csv_to_bigquery, ImportResult, print_all_import_results
+from python.database.imports import (
+    NO_MAP_DATE, ImportResult, choose_map_source_date, csv_to_bigquery, print_all_import_results,
+)
+from python.solver.constants import UNKNOWN_MAP_SOURCE_DATE
 
 from python.utils import is_int, log_date_prefix
 from python.utils.environments import Environment, load_env
-from python.utils.utils import build_driving_distances_file_path
+from python.utils.utils import build_driving_distances_file_path, find_raw_map_dates
 from python.utils.directory_constants import DEFAULT_LOG_DIR
 
 IMPORT_ERROR_LOG_FILE='driving_distance_import_errors.csv'
@@ -59,15 +62,21 @@ def main(args: argparse.Namespace):
     locations: list[str] = args.locations
     census_year: str = args.census_year[0]
 
-    # map_source_date: str = args.map_source_date[0]
-    # Hard coded for now since map_source_date is not fully implemented
-    map_source_date = '20250101'
-
     if len(census_year) != 4 or not is_int(census_year):
         raise ValueError(f'Invalid census year {census_year}')
 
-    if len(map_source_date) != 8 or not is_int(census_year):
-        raise ValueError(f'Invalid maps source date {map_source_date}')
+    # Check every location first, so that a problem does not stop the import halfway.
+    map_dates: dict[str, str] = {}
+    problems: list[str] = []
+    for location in locations:
+        found_dates = [date or UNKNOWN_MAP_SOURCE_DATE for date in find_raw_map_dates(location)]
+        try:
+            map_dates[location] = choose_map_source_date(location, found_dates, args.map_source_date)
+        except ValueError as error:
+            problems.append(f'ERROR: {error}')
+    if problems:
+        print('\n'.join(problems))
+        sys.exit(1)
 
     num_imports = len(locations)
 
@@ -81,7 +90,9 @@ def main(args: argparse.Namespace):
     for i, location in enumerate(locations):
         query = Query(environment)
 
-        distance_file_path = build_driving_distances_file_path(None, location)
+        map_source_date = map_dates[location]
+        file_date = None if map_source_date == UNKNOWN_MAP_SOURCE_DATE else map_source_date
+        distance_file_path = build_driving_distances_file_path(file_date, location)
 
         print(f'Loading [{i+1}/{num_imports}] {distance_file_path}')
 
@@ -122,7 +133,8 @@ def main(args: argparse.Namespace):
     if num_failures:
         sys.exit(10)
 
-if __name__ == '__main__':
+def build_parser() -> argparse.ArgumentParser:
+    '''Return the command line parser.'''
     parser = argparse.ArgumentParser(
         formatter_class=argparse.RawDescriptionHelpFormatter,
         # pylint: disable-next=line-too-long
@@ -130,15 +142,18 @@ if __name__ == '__main__':
         epilog='''
 Examples:
     To import distance file for 2020 census year for Contained_in_Madison_City_of_WI_driving_distances.csv:
-ß
+
         python run.py db_import_driving_distances_cli 2020 Contained_in_Madison_City_of_WI
         '''
     )
     parser.add_argument('census_year', nargs=1, help='The year of the census data used to generate the distances')
-    # Removed since map_source_date is not fully implemented
-    # parser.add_argument('map_source_date', nargs=1, help='The date (YYYYMMDD) of the map data used to generate the distances')
+    parser.add_argument(
+        '--map-source-date',
+        help='The map date (YYYYMMDD) in the name of the file to import, or '
+            f'"{NO_MAP_DATE}" for the file with no date. Only needed when a location has more than one file.',
+    )
     parser.add_argument('-e', '--environment', type=str, help='The environment to use')
-    parser.add_argument('locations', nargs='+', help='One or more locations to import for the specifed census year and map date')
+    parser.add_argument('locations', nargs='+', help='One or more locations to import for the census year')
     parser.add_argument(
         '-L',
         '--logdir',
@@ -147,5 +162,9 @@ Examples:
         help='The directory to output log files to',
     )
     parser.add_argument('-v', '--verbose', action='count', default=0, help='Print extra logging.')
-    main(parser.parse_args())
+    return parser
+
+
+if __name__ == '__main__':
+    main(build_parser().parse_args())
 

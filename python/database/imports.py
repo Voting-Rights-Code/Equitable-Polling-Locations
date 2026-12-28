@@ -11,7 +11,7 @@ import pandas as pd
 import sqlalchemy
 from sqlalchemy import inspect
 
-from python.solver.model_config import PollingModelConfig
+from python.solver.constants import UNKNOWN_MAP_SOURCE_DATE
 from python.utils.environments import Environment
 from python import utils
 
@@ -22,6 +22,41 @@ from . import sqlalchemy_main
 DB_INTEGER = 'INTEGER'
 DB_FLOAT = 'FLOAT'
 DB_BOOLEAN = 'BOOLEAN'
+
+# What a user gives to --map-source-date for driving distances whose map is not known.
+NO_MAP_DATE = 'none'
+
+
+def choose_map_source_date(location: str, found_dates: List[str], wanted: str | None) -> str:
+    '''Return the map date to import for a location. With more than one map, the user must choose.
+
+    Args:
+        location: The location to import.
+        found_dates: The map dates (YYYYMMDD) that exist, with UNKNOWN_MAP_SOURCE_DATE for an unknown map.
+        wanted: The value of --map-source-date, or None if it was not given.
+
+    Returns:
+        One of found_dates.
+
+    Raises:
+        ValueError: If the wanted date does not exist, or if none was given and there is not exactly one.
+    '''
+    dates_by_name = {NO_MAP_DATE if date == UNKNOWN_MAP_SOURCE_DATE else date: date for date in found_dates}
+    if wanted is None and len(dates_by_name) == 1:
+        return found_dates[0]
+    if wanted in dates_by_name:
+        return dates_by_name[wanted]
+
+    if wanted:
+        problem = f'no driving distances for map date {wanted}'
+    elif dates_by_name:
+        problem = 'driving distances from more than one map'
+    else:
+        problem = 'no driving distances'
+    raise ValueError(
+        f'{location} has {problem}. Map dates found: {", ".join(dates_by_name) or "nothing"}. '
+        f'Give one of them with --map-source-date. "{NO_MAP_DATE}" means that the map is not known.'
+    )
 
 @dataclass
 class ImportResult:

@@ -144,3 +144,9 @@ def test_the_map_date_is_part_of_the_config_id():
         for map_date in (None, '20250601', '20260618')
     }
     assert len(ids) == 3
+
+
+def test_find_driving_map_dates_lists_each_map_once(distance_query):
+    '''The dates are the ones in the database, with the label for an unknown map. Other locations do not count.'''
+    assert distance_query.find_driving_map_dates('2020', 'testing') == ['20250101', '20250601', '20260618']
+    assert distance_query.find_driving_map_dates('2020', 'elsewhere') == []

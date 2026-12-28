@@ -8,13 +8,15 @@ import argparse
 import os
 import sys
 
-from python.database.imports import csv_to_bigquery, ImportResult, print_all_import_results
+from python.database.imports import (
+    NO_MAP_DATE, ImportResult, choose_map_source_date, csv_to_bigquery, print_all_import_results,
+)
 from python.database.models import DistanceData
 from python.database.query import Query
 
 from python.solver.model_data import build_distance_data
 from python.utils import is_int, log_date_prefix
-from python.solver.constants import DATA_SOURCE_DB
+from python.solver.constants import DATA_SOURCE_DB, UNKNOWN_MAP_SOURCE_DATE
 from python.utils.environments import Environment, load_env
 from python.utils.directory_constants import DEFAULT_LOG_DIR
 
@@ -56,7 +58,7 @@ def build_and_import_distance_data(
     census_year: str,
     location: str,
     driving: bool,
-    maps_source_date: str,
+    maps_source_date: str | None,
     log_distance: bool,
 ) -> ImportResult:
     build_distance_meta_data = build_distance_data(
@@ -110,10 +112,11 @@ def main(args: argparse.Namespace):
     census_year: str = args.census_year[0]
     driving: bool = args.driving
 
+    if args.map_source_date and not driving:
+        raise ValueError('--map-source-date needs --driving. Only driving distances come from a map.')
+
     environment = load_env(args.environment)
 
-    # Only old driving distances, whose map is not known, can be built for now.
-    map_source_date = None
     log_distance: bool = args.type == LOG
 
     if verbose:
@@ -122,11 +125,27 @@ def main(args: argparse.Namespace):
     print('census_year:', census_year)
     print('locations:', locations)
     print('driving:', driving)
-    print('map_source_date:', map_source_date)
     print('log_distance:', log_distance)
 
     if len(census_year) != 4 or not is_int(census_year):
         raise ValueError(f'Invalid election year {census_year}')
+
+    # Check every location first, because each build can take a long time.
+    map_dates: dict[str, str | None] = dict.fromkeys(locations)
+    problems: list[str] = []
+    for location in locations if driving else []:
+        found_dates = Query(environment).find_driving_map_dates(census_year, location)
+        try:
+            map_date = choose_map_source_date(location, found_dates, args.map_source_date)
+        except ValueError as error:
+            problems.append(f'ERROR: {error}')
+            continue
+        # A config, and so the build, has no date when the map is not known.
+        map_dates[location] = None if map_date == UNKNOWN_MAP_SOURCE_DATE else map_date
+        print(f'Map date for {location}: {map_dates[location] or "not known"}')
+    if problems:
+        print('\n'.join(problems))
+        sys.exit(1)
 
     num_imports = len(locations)
 
@@ -147,7 +166,7 @@ def main(args: argparse.Namespace):
                 census_year=census_year,
                 location=location,
                 driving=driving,
-                maps_source_date=map_source_date,
+                maps_source_date=map_dates[location],
                 log_distance=log_distance,
             )
             results.append(result)
@@ -190,7 +209,8 @@ def main(args: argparse.Namespace):
     if num_failures:
         sys.exit(10)
 
-if __name__ == '__main__':
+def build_parser() -> argparse.ArgumentParser:
+    '''Return the command line parser.'''
     parser = argparse.ArgumentParser(
         formatter_class=argparse.RawDescriptionHelpFormatter,
         description='A command line utility to read in location csv files and import them into the database.',
@@ -199,11 +219,11 @@ if __name__ == '__main__':
 Examples:
     To import linear distance haversine locations for 2020 census year for Contained_in_Madison_City_of_WI and Intersecting_Madison_City_of_WI
 :
-        python run.py db_import_locations_cli 2020 Contained_in_Madison_City_of_WI Intersecting_Madison_City_of_WI
+        python run.py db_import_distance_data_cli 2020 Contained_in_Madison_City_of_WI Intersecting_Madison_City_of_WI
 
     To import log distance driving locations for 2020 census year for Contained_in_Madison_City_of_WI and Intersecting_Madison_City_of_WI
 :
-        python run.py db_import_locations_cli -t log -d 20250101 2020 Contained_in_Madison_City_of_WI Intersecting_Madison_City_of_WI
+        python run.py db_import_distance_data_cli -t log -d 2020 Contained_in_Madison_City_of_WI Intersecting_Madison_City_of_WI
 
        '''
     )
@@ -218,14 +238,18 @@ Examples:
     )
     # pylint: disable-next=line-too-long
     parser.add_argument('-t', '--type', default=LINEAR, choices=[LINEAR, LOG], help=f'The type distance to use: {LINEAR} or {LOG}')
-    # pylint: disable-next=line-too-long
-    # parser.add_argument('-d', '--driving', default=2025, type=str, help='Use driving distances for the specified date (YYYYMMDD)')
-    # The following is temporarily used instead of the above to not require a map_source_date for
-    # driving distances since this is not fully implemented yet
-    # pylint: disable-next=line-too-long
-    parser.add_argument('-d', '--driving', action='store_true', help='Use driving distances for the specified date (YYYYMMDD)')
+    parser.add_argument('-d', '--driving', action='store_true', help='Use driving distances')
+    parser.add_argument(
+        '--map-source-date',
+        help='The map date (YYYYMMDD) of the driving distances to use, or '
+            f'"{NO_MAP_DATE}" if their map is not known. Only needed when a location has more than one map.',
+    )
     parser.add_argument('census_year', nargs=1, help='The year of the census data used to generate the distances')
     parser.add_argument('locations', nargs='+', help='One or more locations to import')
 
-    main(parser.parse_args())
+    return parser
+
+
+if __name__ == '__main__':
+    main(build_parser().parse_args())
 

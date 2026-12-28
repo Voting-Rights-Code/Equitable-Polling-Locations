@@ -173,6 +173,12 @@ def _find_dates_in_names(path_with_placeholder: str) -> set[str]:
     return {match.group(1) for match in matches if match}
 
 
+def find_raw_map_dates(location: str) -> list[str | None]:
+    '''List the map dates (YYYYMMDD) of the raw driving CSVs. None stands for the file with no date in its name.'''
+    undated = [None] if os.path.isfile(build_driving_distances_file_path(None, location)) else []
+    return undated + sorted(_find_dates_in_names(build_driving_distances_file_path('YYYYMMDD', location)))
+
+
 def find_local_map_dates(census_year: str, location: str, log_distance: bool) -> list[str]:
     '''List the map dates that a local driving run could use, to help a user choose one.
 

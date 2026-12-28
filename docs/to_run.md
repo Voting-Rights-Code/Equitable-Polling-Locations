@@ -78,7 +78,7 @@ From the project root, run the model. There are two command line options, one to
         * Run `python run.py db_import_driving_distances_cli <census year> <list of locations>`
         * See [database](database.md) for more details.
     * If the appropriate [intermediate dataset](intermediate_datasets.md) does not exist:
-        * Run `python run.py db_import_distance_data_cli <census year> <list of locations> -t <distance type>`. Add `-d` to use driving distances.
+        * Run `python run.py db_import_distance_data_cli <census year> <list of locations> -t <distance type>`. Add `-d` to use driving distances. If a location has driving distances from more than one map, both imports stop and list the map dates. Then choose one with `--map-source-date`.
         * See [intermediate datasets](intermediate_datasets.md) and [database](database.md) for more details.
 
 ## Parameters

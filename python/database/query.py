@@ -325,6 +325,15 @@ class Query:
         return models.DrivingDistancesSet(**columns)
 
 
+    def find_driving_map_dates(self, census_year: str, location: str) -> List[str]:
+        '''List the map dates of the driving sets of a location, oldest first, with the label for an unknown map.'''
+        rows = self.get_session().query(models.DrivingDistancesSet.map_source_date).filter(
+            models.DrivingDistancesSet.census_year == census_year,
+            models.DrivingDistancesSet.location == location,
+        ).distinct().all()
+        return sorted(row.map_source_date for row in rows)
+
+
     def get_driving_distances(self, driving_distance_set_id: str) -> pd.DataFrame:
         session = self.get_session()
 

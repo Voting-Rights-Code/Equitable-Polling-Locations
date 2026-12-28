@@ -109,7 +109,7 @@ Metadata for each import batch of driving distance data.
 |--------|------|------|-------------|
 | id | STRING(36) | REQUIRED | Primary key. UUID generated at creation. |
 | census_year | STRING(4) | REQUIRED | The census year the block group definitions reference (e.g., `2020`). |
-| map_source_date | STRING(8) | REQUIRED | The date of the map source data used to compute driving distances (e.g., Open Street Map extract date). |
+| map_source_date | STRING(8) | REQUIRED | The date (YYYYMMDD) of the OpenStreetMap data used to compute the driving distances. `20250101` means that the map is not known. |
 | location | STRING(256) | REQUIRED | The geographic location name (e.g., `Gwinnett_County_GA`). |
 | created_at | DATETIME | REQUIRED | Timestamp when this set was imported (UTC). |
 
