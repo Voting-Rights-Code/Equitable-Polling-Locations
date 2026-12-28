@@ -14,7 +14,7 @@ from python.solver.constants import DISTANCE_DISTANCE_M, DISTANCE_DURATION_S, DI
 from python.solver.model_config import PollingModelConfig
 from python.solver.model_data import _log_transform_metric_columns, apply_metric, insert_driving_distances
 
-from .constants import TESTING_POTENTIAL_LOCATIONS_PATH, TESTING_DRIVING_DISTANCES_PATH, TEST_LOCATION, MAP_SOURCE_DATE, TESTING_CONFIG_DRIVING
+from .constants import TESTING_POTENTIAL_LOCATIONS_PATH, TESTING_DRIVING_DISTANCES_PATH, TEST_LOCATION, TESTING_CONFIG_DRIVING
 
 
 def test_build_source_columns(location_df_with_driving):
@@ -68,18 +68,14 @@ def test_build_source_locations(testing_config_driving, location_df_with_driving
     assert location_df_with_driving['orig_lon'].notna().all(), 'orig_lon should not have null values'
 
 
-def test_build_source_driving_distances(testing_config_driving, location_df_with_driving):
+def test_build_source_driving_distances(location_df_with_driving):
     ''' Checks that the driving distances in location_df_driving match those in the driving distances CSV. '''
 
     # Check that all location_df_driving sources are 'driving distance'
     sources = location_df_with_driving['source'].unique().tolist()
     assert sources == ['driving distance'], f'Unexpected sources found: {sources}'
 
-    driving_distances_df = model_data.get_csv_driving_distances(
-        testing_config_driving.census_year,
-        MAP_SOURCE_DATE,
-        TEST_LOCATION,
-    )
+    driving_distances_df = model_data.get_csv_driving_distances(None, TEST_LOCATION)
 
     loc_df_subset = location_df_with_driving[['id_orig', 'id_dest', 'distance_m']]
     drive_df_subset = driving_distances_df[['id_orig', 'id_dest', 'distance_m']]
@@ -468,7 +464,6 @@ def test_build_distance_data_log_transforms_duration(testing_config_driving, tmp
         location=TEST_LOCATION,
         driving=True,
         log_distance=True,
-        map_source_date=MAP_SOURCE_DATE,
         potential_locations_path_override=TESTING_POTENTIAL_LOCATIONS_PATH,
         output_path_override=str(output_path),
     )

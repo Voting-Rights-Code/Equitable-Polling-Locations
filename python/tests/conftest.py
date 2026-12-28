@@ -14,7 +14,7 @@ from python.solver.model_config import PollingModelConfig
 from .constants import (
   TESTING_CONFIG_BASE, TESTING_CONFIG_KEEP, TESTING_CONFIG_EXCLUDE, TESTING_CONFIG_PENALTY,
   TESTING_CONFIG_PENALTY_UNUSED, TESTING_CONFIG_DRIVING, TESTING_CONFIG_FIXED_CAPACITY,
-  TESTING_POTENTIAL_LOCATIONS_PATH, MAP_SOURCE_DATE,
+  TESTING_POTENTIAL_LOCATIONS_PATH,
   TESTS_DIR,
 )
 
@@ -123,7 +123,6 @@ def location_df_with_driving(
         location=testing_config_driving.location, # TEST_LOCATION,
         driving=testing_config_driving.driving,
         log_distance=testing_config_driving.log_distance,
-        map_source_date=MAP_SOURCE_DATE,
         potential_locations_path_override=TESTING_POTENTIAL_LOCATIONS_PATH,
         output_path_override=tmp_path,
     )

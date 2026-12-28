@@ -321,6 +321,11 @@ class Query:
         return models.DrivingDistancesSet(**columns)
 
 
+    def get_map_source_date(self, driving_distance_set_id: str) -> str:
+        '''Return the date of the map data (YYYYMMDD) of a driving distance set.'''
+        return self.get_session().get(models.DrivingDistancesSet, driving_distance_set_id).map_source_date
+
+
     def get_driving_distances(self, driving_distance_set_id: str) -> pd.DataFrame:
         session = self.get_session()
 

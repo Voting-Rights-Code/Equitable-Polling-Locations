@@ -3,7 +3,7 @@
 Reads census block centroids and the potential-locations CSV from disk
 (no DB read or census pulls enabled), calls OpenRouteService to build a 
 driving-distance matrix, and writes the canonical four-column long-form 
-CSV to ``datasets/driving/<location>/<location>_driving_distances.csv``.
+CSV to ``datasets/driving/<location>/<location>_driving_distances_<map date>.csv``.
 '''
 import argparse
 import os
@@ -40,6 +40,7 @@ from python.utils.ors_url import resolve_ors_url
 from python.utils.utils import (
     build_driving_distances_file_path,
     build_potential_locations_file_path,
+    find_newest_map_date,
     log_date_prefix,
 )
 
@@ -317,6 +318,14 @@ def main(argv=None):
         else:
             _log_and_print('WARNING: the date of the map data is not known. The state map and the routing graph '
                            'have no date, or the graph is not on this computer.', log_fh)
+        newest_file_date = max(
+            find_newest_map_date(config.census_year, config.location, log_distance) or ''
+            for log_distance in (False, True)
+        )
+        if newest_file_date > (map_date or ''):
+            _log_and_print(f'WARNING: {config.location} already has driving distances from a newer map '
+                           f'({newest_file_date}). Model runs will use the newer file, and not the file that '
+                           'this command writes.', log_fh)
 
         locations, source_ids, dest_ids = derive_origins_and_destinations(config)
         _log_and_print(f'origins: {len(source_ids)}, destinations: {len(dest_ids)}', log_fh)
@@ -326,9 +335,7 @@ def main(argv=None):
         ###create and write distance matrix###
 
         #identify missing data if any
-        output_path = build_driving_distances_file_path(
-            config.census_year, config.map_source_date, config.location,
-        )
+        output_path = build_driving_distances_file_path(map_date, config.location)
         os.makedirs(os.path.dirname(output_path), exist_ok=True)
         existing_df, remaining_pairs = identify_unmatched_pairs(
             output_path, source_ids, dest_ids,

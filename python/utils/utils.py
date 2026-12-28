@@ -108,15 +108,29 @@ def build_distance_file_path(
         location: str,
         driving: bool,
         log_distance: bool,
+        map_source_date: str | None = None,
     ) -> str:
-    ''' Returns the path to the locations files that includes distances for this config '''
+    '''Return the path to the finished distance file that a run reads.
+
+    Args:
+        census_year: The census year of the config.
+        location: The location of the config.
+        driving: Whether the file has driving distances.
+        log_distance: Whether the file has log distances.
+        map_source_date: The date of the map data as YYYYMMDD. None gives a name with no date.
+            Not used for haversine files, because they do not come from a map.
+
+    Returns:
+        The path, whether or not the file exists.
+    '''
     if log_distance:
         extension = '_log.csv'
     else:
         extension = '.csv'
 
     if driving:
-        distance_file_name = f'{location}_driving_distances_{census_year}{extension}'
+        date_suffix = f'_{map_source_date}' if map_source_date else ''
+        distance_file_name = f'{location}_driving_distances_{census_year}{date_suffix}{extension}'
     else:
         distance_file_name = f'{location}_distances_{census_year}{extension}'
 
@@ -135,17 +149,55 @@ def build_potential_locations_file_path(location: str) -> str:
     return potential_locations_source_file
 
 
-# pylint: disable-next=unused-argument
-def build_driving_distances_file_path(census_year: str, map_source_date: str, location: str) -> str:
-    ''' Returns the path to the locations file for this config '''
+def build_driving_distances_file_path(map_source_date: str | None, location: str) -> str:
+    '''Return the path to the raw driving distances CSV.
 
-    # TODO implement census_year and map_source_date
+    Args:
+        map_source_date: The date of the map data as YYYYMMDD. None gives a name with no date.
+        location: The location of the config.
 
-    driving_file_name = f'{location}_driving_distances.csv'
+    Returns:
+        The path, whether or not the file exists.
+    '''
+    date_suffix = f'_{map_source_date}' if map_source_date else ''
+    return os.path.join(DRIVING_DIR, location, f'{location}_driving_distances{date_suffix}.csv')
 
-    driving_distances_file = os.path.join(DRIVING_DIR, location, driving_file_name)
 
-    return driving_distances_file
+def _find_newest_date_in_names(path_with_placeholder: str) -> str | None:
+    '''Find the newest map date among files whose path matches, with a date in place of YYYYMMDD.'''
+    folder, name = os.path.split(path_with_placeholder)
+    if not os.path.isdir(folder):
+        return None
+    pattern = re.compile(re.escape(name).replace('YYYYMMDD', r'(\d{8})'))
+    matches = [pattern.fullmatch(file_name) for file_name in os.listdir(folder)]
+    return max((match.group(1) for match in matches if match), default=None)
+
+
+def find_newest_raw_map_date(location: str) -> str | None:
+    '''Return the newest map date (YYYYMMDD) of the raw driving CSVs. None if no name has a date.'''
+    return _find_newest_date_in_names(build_driving_distances_file_path('YYYYMMDD', location))
+
+
+def find_newest_finished_map_date(census_year: str, location: str, log_distance: bool) -> str | None:
+    '''Return the newest map date (YYYYMMDD) of the finished driving files. None if no name has a date.'''
+    return _find_newest_date_in_names(
+        build_distance_file_path(census_year, location, True, log_distance, 'YYYYMMDD')
+    )
+
+
+def find_newest_map_date(census_year: str, location: str, log_distance: bool) -> str | None:
+    '''Return the newest map date of the raw and the finished driving files. A local run uses this one.
+
+    Args:
+        census_year: The census year of the config.
+        location: The location of the config.
+        log_distance: Whether the config uses log distances.
+
+    Returns:
+        The date as YYYYMMDD. None if no file name has a date.
+    '''
+    dates = [find_newest_raw_map_date(location), find_newest_finished_map_date(census_year, location, log_distance)]
+    return max((date for date in dates if date), default=None)
 
 
 def build_decennial_dir_path(location: str, geo: str) -> str:

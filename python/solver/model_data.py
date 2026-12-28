@@ -18,6 +18,7 @@ from python.utils import (
     build_distance_file_path,
     build_decennial_dir_path,
     build_decennial_file_paths,
+    find_newest_finished_map_date,
 #    build_p3_source_file_path,
 #    build_p4_source_file_path,
     is_int,
@@ -388,7 +389,7 @@ def build_distance_data(
 
     if not output_path_override:
         output_path = build_distance_file_path(
-            census_year, location, driving, log_distance,
+            census_year, location, driving, log_distance, map_source_date,
         )
     else:
         output_path = output_path_override
@@ -454,7 +455,7 @@ def build_distance_data(
             driving_distances_df = get_db_driving_distances(query, driving_distance_set.id)
         else:
             # Load the driving_distances_df from CSV
-            driving_distances_df = get_csv_driving_distances(census_year, map_source_date, location)
+            driving_distances_df = get_csv_driving_distances(map_source_date, location)
 
         distance_df = insert_driving_distances(distance_df, driving_distances_df)
 
@@ -525,14 +526,12 @@ def insert_driving_distances(
     return combined_df
 
 
-def get_csv_driving_distances(census_year: str, map_source_date: str, location: str) -> pd.DataFrame:
+def get_csv_driving_distances(map_source_date: str | None, location: str) -> pd.DataFrame:
     '''
     Builds the path to the driving distances file and uses it to call load_driving_distances_csv to load
     the driving distances from the csv file.
     '''
-    driving_distance_file_path = build_driving_distances_file_path(
-        census_year, map_source_date, location,
-    )
+    driving_distance_file_path = build_driving_distances_file_path(map_source_date, location)
 
     if not os.path.exists(driving_distance_file_path):
         raise ValueError(f'Driving Distance File ({driving_distance_file_path}) not found.')
@@ -603,6 +602,7 @@ class DistanceData:
     ''' A simple dataclass to hold distance data and associated metadata '''
     distance_df: pd.DataFrame
     distance_data_set_id: str = None
+    map_source_date: str = None
 
 def get_distance_data_csv(
     census_year: str,
@@ -612,12 +612,14 @@ def get_distance_data_csv(
     log: bool,
 ) -> DistanceData | None:
     '''
-    Builds the file path and loads the distance data from a CSV file using load_distance_data_csv
+    Builds the file path and loads the distance data from a CSV file using load_distance_data_csv.
+    For driving distances, this is the file with the newest map date in its name.
 
     Returns
     None if the file does not exist, otherwise returns the DistanceData object
     '''
-    distance_data_csv_path = build_distance_file_path(census_year, location, driving, log_distance)
+    map_source_date = find_newest_finished_map_date(census_year, location, log_distance) if driving else None
+    distance_data_csv_path = build_distance_file_path(census_year, location, driving, log_distance, map_source_date)
 
     if not os.path.isfile(distance_data_csv_path):
         return None
@@ -629,6 +631,7 @@ def get_distance_data_csv(
 
     return DistanceData(
         distance_df=distance_df,
+        map_source_date=map_source_date,
     )
 
 
@@ -659,9 +662,14 @@ def get_distance_data_db(
     # Remove aditional columns that are specific to the database
     del df['distance_data_set_id']
 
+    map_source_date = None
+    if driving and distance_data_set.driving_distance_set_id:
+        map_source_date = query.get_map_source_date(distance_data_set.driving_distance_set_id)
+
     return DistanceData(
         distance_df=df,
         distance_data_set_id=distance_data_set.id,
+        map_source_date=map_source_date,
     )
 
 
@@ -702,7 +710,7 @@ def get_distance_data(
 
     # Write the locations out locally
     output_path = build_distance_file_path(
-        census_year, location, driving, log_distance,
+        census_year, location, driving, log_distance, distance_data.map_source_date,
     )
 
     # The following writes the distance data to a local CSV file as a way to cache it for future use
@@ -778,6 +786,7 @@ def apply_metric(config: PollingModelConfig, distance_df: pd.DataFrame) -> pd.Da
     if source_column not in distance_df.columns or distance_df[source_column].isna().all():
         cached_path = build_distance_file_path(
             config.census_year, config.location, config.driving, config.log_distance,
+            find_newest_finished_map_date(config.census_year, config.location, config.log_distance),
         )
         raise ValueError(
             f'The distance metric is {config.metric!r} but the associated data has no '

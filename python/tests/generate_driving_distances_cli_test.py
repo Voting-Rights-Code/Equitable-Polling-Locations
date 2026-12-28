@@ -759,8 +759,7 @@ class TestStateResolution:
 class TestMapDate:
     '''The map date check in main. map_date_test.py tests the check itself.'''
 
-    @staticmethod
-    def _run_main(mock_cfg_cls, mock_derive, mock_build, tmp_path, location='Gwinnett_County_GA', flags=()):
+    def _run_main(self, mock_cfg_cls, mock_derive, mock_build, tmp_path, location='Gwinnett_County_GA', flags=()):
         '''Run main for one origin and one destination, with all files in tmp_path.'''
         mock_cfg_cls.load_config.return_value = MagicMock(
             location=location, census_year='2020', config_file_path=str(tmp_path / 'cfg.yaml'),
@@ -772,7 +771,8 @@ class TestMapDate:
         with patch(
             'python.scripts.generate_driving_distances_cli.build_driving_distances_file_path',
             return_value=str(tmp_path / 'out.csv'),
-        ):
+        ) as mock_path:
+            self.mock_path = mock_path
             return main([*flags, '-l', str(tmp_path / 'cfg.yaml'), '--logdir', str(tmp_path / 'logs')])
 
     def test_stops_before_any_fetch_when_map_and_graph_differ(
@@ -795,6 +795,7 @@ class TestMapDate:
 
         assert self._run_main(mock_cfg_cls, mock_derive, mock_build, tmp_path) == 0
 
+        self.mock_path.assert_called_once_with(None, 'Gwinnett_County_GA')
         assert 'WARNING: the date of the map data is not known' in capsys.readouterr().out
 
     @pytest.mark.parametrize('location, flags', [('Gwinnett_County_GA', ()), ('testing', ('--testing',))])
@@ -805,7 +806,27 @@ class TestMapDate:
         del unused_mock_reach
         assert self._run_main(mock_cfg_cls, mock_derive, mock_build, tmp_path, location, flags) == 0
         checked_map_date.assert_called_once_with('georgia')
+        self.mock_path.assert_called_once_with('20260618', location)
         assert 'map date: 20260618' in capsys.readouterr().out
+
+    @pytest.mark.parametrize('graph_date, newest_file_date, warns', [
+        ('20260618', '20270101', True),
+        (None, '20270101', True),
+        ('20260618', '20260618', False),
+        ('20260618', '20250101', False),
+        ('20260618', None, False),
+    ])
+    def test_warns_when_runs_will_use_a_newer_file(
+            self, mock_cfg_cls, mock_derive, mock_build, unused_mock_reach, tmp_path, capsys, checked_map_date,
+            graph_date, newest_file_date, warns):
+        '''A run uses the newest map date, so a file from an older map would not be used.'''
+        del unused_mock_reach
+        checked_map_date.return_value = graph_date
+        with patch(
+            'python.scripts.generate_driving_distances_cli.find_newest_map_date', return_value=newest_file_date,
+        ):
+            assert self._run_main(mock_cfg_cls, mock_derive, mock_build, tmp_path) == 0
+        assert ('Model runs will use the newer file' in capsys.readouterr().out) == warns
 
 
 class TestInContainerHealthCheck:

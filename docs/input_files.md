@@ -199,8 +199,10 @@ Four fields get their default when they are missing or empty: `driving`, `log_di
 
 Driving distance data is only required when the config parameter `driving` is set to `True`. The `generate_driving_distances_cli` script calculates these distances; see "Generating driving distances" in [to_run.md](to_run.md).
 
-**File path:** `datasets/driving/<Location>/<Location>_driving_distances.csv`
-**Example:** `datasets/driving/Gwinnett_County_GA/Gwinnett_County_GA_driving_distances.csv`
+**File path:** `datasets/driving/<Location>/<Location>_driving_distances_<map date>.csv`
+**Example:** `datasets/driving/Gwinnett_County_GA/Gwinnett_County_GA_driving_distances_20260618.csv`
+
+The map date (YYYYMMDD) is the date of the OpenStreetMap data that made the distances. If there is more than one file, the newest map date is used. Older files have no date in their name. They still work, and count as the oldest.
 
 If running the model from the database, use `python run.py db_import_driving_distances_cli` to upload the data to the cloud. See [database](database.md) for details.
 

@@ -9,7 +9,6 @@ TESTING_POTENTIAL_LOCATIONS_PATH = os.path.join(POLLING_DIR, 'testing', 'testing
 TESTING_DRIVING_DISTANCES_PATH = os.path.join(DRIVING_DIR, 'testing', 'testing_driving_distances.csv')
 
 TEST_LOCATION = 'testing'
-MAP_SOURCE_DATE='20250101'
 
 TESTING_CONFIG_DIR = os.path.join(CONFIG_BASE_DIR, 'testing')
 TESTING_RESULTS_DIR = os.path.join(RESULTS_BASE_DIR, 'testing_results')

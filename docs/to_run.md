@@ -114,7 +114,7 @@ Both Gwinnett_G**A**_configs/Gwinnett* and Gwinnett_G**a**_configs/Gwinnett* wil
 
 ## Generating driving distances
 
-The solver consumes driving-distance CSVs at `datasets/driving/<Loc>_<ST>/<Loc>_<ST>_driving_distances.csv`. The `generate_driving_distances_cli` script builds those CSVs from existing project data (TIGER block centroids + the `<Loc>_<ST>_potential_locations.csv` already used by the solver) by routing every origin × destination pair through a locally-hosted OpenRouteService (ORS) container. **USAGE NOTE:** This CLI is designed to only take local config, `<Loc>_<ST>_potential_locations` and census files, not to read from the database or make census pulls. See [input_files.md](input_files.md) for more information on generating or obtaining these files.
+The solver consumes driving-distance CSVs at `datasets/driving/<Loc>_<ST>/<Loc>_<ST>_driving_distances_<map date>.csv`. The `generate_driving_distances_cli` script builds those CSVs from existing project data (TIGER block centroids + the `<Loc>_<ST>_potential_locations.csv` already used by the solver) by routing every origin × destination pair through a locally-hosted OpenRouteService (ORS) container. **USAGE NOTE:** This CLI is designed to only take local config, `<Loc>_<ST>_potential_locations` and census files, not to read from the database or make census pulls. See [input_files.md](input_files.md) for more information on generating or obtaining these files.
 
 ```bash
 python3 run.py generate_driving_distances_cli \
@@ -134,6 +134,8 @@ The first driving run for a state is slow: it downloads a one-time ~13 GB full-U
 
 **The image must contain `osmium`.** From the host, `run.py` runs the clipping step in a fresh container from the local image. The image needs `osmium-tool`, which the Dockerfile added with the driving-distance tools (#321). An older image stops with "osmium not found on PATH". Rebuild the image with the procedure under "Rebuilding after `.devcontainer/Dockerfile` or `environment.yml` changes" in the [Dev Container](../CONTRIBUTING.md#dev-container--vs-code-or-zed-recommended-for-editor-integrated-development) section of CONTRIBUTING.md. It tests the new image before it replaces the one in use.
 
+**A new map gives a new CSV.** The map date in the file name is the date of the OpenStreetMap data in the routing graph. So distances from two maps are never mixed in one file. A run of the CLI with a new map fetches every distance for the location again, and keeps the old file. Model runs use the newest map date. States that were built before the state map kept its date have no date, and their CSVs have no date in the name.
+
 State slugs are full Geofabrik names (`georgia`, `new-york`, `district-of-columbia`); see `python/utils/ors_setup.py` for the full list.
 
 ### Unroutable origins fail the run
@@ -151,7 +153,7 @@ Some delivered configs do not follow this rule. Examples are the Madison "potent
 Older driving-distance CSVs have three columns: they have `distance_m` and no `duration_s`. A `driving_time` run on data built from one of them stops with a message that names `duration_s`. To add the durations:
 
 1. Run `generate_driving_distances_cli` again with the same config. Every row without a duration counts as not fetched, so the CLI routes every pair again and rewrites the CSV with all four columns. This takes as long as a first run for that county. The distances are replaced too, and they can change, because the map data can be newer than the data that made the old file. So the results of a `driving_distance` run can change after an upgrade.
-2. Delete the cached distance files for the location: `datasets/polling/<Loc>_<ST>/<Loc>_<ST>_driving_distances_<year>.csv` and `..._<year>_log.csv`. A model run, local or database, uses these files when they exist, so without this step it keeps the old data. Do this on each machine that has them.
+2. Delete the cached distance files for the location: `datasets/polling/<Loc>_<ST>/<Loc>_<ST>_driving_distances_<year>.csv` and `..._<year>_log.csv`, and the same names with a map date after the year. A model run, local or database, uses these files when they exist, so without this step it keeps the old data. Do this on each machine that has them.
 3. For database runs, import the new driving distances and build the distance data again, as described in [database.md](database.md): `db_import_driving_distances_cli`, then `db_import_distance_data_cli` with `-d`.
 
 

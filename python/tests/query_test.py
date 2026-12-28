@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
-from python.database.models import DistanceDataSet, ModelConfig
+from python.database.models import DistanceDataSet, DrivingDistancesSet, ModelConfig
 from python.database.query import Query
 
 
@@ -98,4 +98,24 @@ def test_find_distance_data_sets_returns_every_match_newest_first(monkeypatch):
         found = query.find_distance_data_sets(**wanted)
 
         assert [distance_data_set.id for distance_data_set in found] == ['newer', 'older']
+    engine.dispose()
+
+
+def test_get_map_source_date_returns_the_date_of_the_set(monkeypatch):
+    '''The date comes from the set with the given id.
+
+    The data is made up, in a local SQLite table, because no fixture holds driving_distance_sets rows.
+    '''
+    engine = create_engine('sqlite://')
+    DrivingDistancesSet.__table__.create(engine)
+    with Session(engine) as session:
+        session.add_all([
+            DrivingDistancesSet(id=set_id, census_year='2020', map_source_date=map_date, location='testing')
+            for set_id, map_date in [('old', '20250101'), ('new', '20260618')]
+        ])
+        session.commit()
+        query = Query(MagicMock())
+        monkeypatch.setattr(query, 'get_session', lambda: session)
+
+        assert query.get_map_source_date('old') == '20250101'
     engine.dispose()

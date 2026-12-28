@@ -10,6 +10,9 @@ A few notes:
 * Working locally: 
     * The datasets are stored in `datasets/polling/<Location>/<Location>_(driving_)distances_<census_year>(_log).csv`
     * The terms `log` and `driving` only appear if those flags are set to TRUE in the config file
+    * Driving files also have the date of the map data after the census year, for example `Gwinnett_County_GA_driving_distances_2020_20260618_log.csv`. Older files have no date.
+    * A local run finds the newest map date among these files and the raw files in `datasets/driving/<Location>/`. If there is no dataset with that date, the program creates it. It does not go back to an older map if the newest file is incomplete.
+    * A database run uses the newest of these files. If there is none, it downloads the data, and saves it with the map date from the database.
     * The program checks if the correct file exists in the data, and creates it if it does not. 
 * Working on the database:
     * This data is stored in the table `equitable-polling-locations.equitable_polling_locations_prod.distance_data`
