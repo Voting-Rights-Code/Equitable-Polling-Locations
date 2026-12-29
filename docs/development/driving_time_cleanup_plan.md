@@ -27,14 +27,16 @@ it (#435). @Amasus proposed this to @abd1tus on 2026-12-28, in PR #414. The rele
 ticket (#422) has the full order. This replaces the earlier plan, which put the rerun
 before step 4. Do not migrate prod before the proposal is agreed.
 
-## Open, and not linked to the merge ticket (#425)
+## Other open tickets for this branch
 
-The board does not say whether these must be done before step 4.
+**To discuss:** @Amasus would like #405 to be fixed before step 4. This is not agreed yet.
+The other four do not hold up step 4. Each one goes in if it is ready in time. The merge
+ticket (#425) records this.
 
 | Ticket | Board column | Note |
 |---|---|---|
 | A run does not record who made it, from which commit, or from which distance data (#416) | Backlog | PR #428 is open against this branch. |
-| Model runs use old cached distance data with no warning (#405) | This week | #425 asks whether it must be fixed first. |
+| Model runs use old cached distance data with no warning (#405) | This week | To discuss: fix it before step 4? |
 | The test driving data has no durations (#415) | Backlog | |
 | A penalized run with `log_distance: true` stops with an `OverflowError` (#430) | Backlog | Older than #307. |
 | The `edes` table has no `distance_type` when `beta` is 0 (#431) | Backlog | Older than #307. |
