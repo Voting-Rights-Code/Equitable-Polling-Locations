@@ -150,6 +150,8 @@ Many counties will need more than one round. Before you use this analysis for an
 | The county's precinct list, census table P4, the driving distances, the potential locations or the optimization results | Step 3 |
 | The review of the mismatch file | Step 5 |
 
+If only the optimization results changed, skip step 8. The long drive routes use the current precincts and the driving distances, not the model's assignment, so they stay the same.
+
 ### Inputs
 
 These files come from outside the analysis. The files that one step writes and a later step reads are in [Outputs](#outputs).
