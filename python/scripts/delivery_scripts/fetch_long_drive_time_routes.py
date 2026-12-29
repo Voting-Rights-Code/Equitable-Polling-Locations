@@ -35,7 +35,7 @@ from python.utils.ors_url import directions_url_from_matrix_url, resolve_ors_url
 # route.
 RETRY_SNAP_RADIUS_METERS = 1000
 
-# A local model config, not tracked in git. Will be tracked in the DB after #379
+# A local model config, not tracked in git.
 CONFIG_PATH = (
     "datasets/configs/Monongalia_County_WV_driving_original_configs/"
     "Monongalia_County_WV_metric_driving_time.yaml"

@@ -8,8 +8,7 @@ source("R/result_analysis/precinct_configs/Monongalia_County_WV.r")
 
 # One off script to highlight mapping / precinct question that 
 # arose while reconciling county and state data
-# preserved because it is associated to a tracked file delivered 
-# to the customer
+# preserved because it made an image that was delivered to the customer
 
 
 ########
