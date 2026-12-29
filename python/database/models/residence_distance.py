@@ -24,7 +24,7 @@ class ResidenceDistance(ModelBase):
     weighted_dist: float = Column(Float)
     demo_pop: int = Column(Integer)
     avg_dist: float = Column(Float)
-    source: str = Column(String(256))
+    distance_type: str = Column(String(256))
 
     def __repr__(self):
         return f"ResidenceDistance(id={self.id}, model_run_id='{self.model_run_id}', demographic='{self.demographic}')"

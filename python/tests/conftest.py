@@ -143,7 +143,7 @@ def polling_locations_df(testing_config_base):
         log_distance=testing_config_base.log_distance,
         driving=testing_config_base.driving,
     )
-    yield polling_locations.distance_df
+    yield model_data.apply_metric(testing_config_base, polling_locations.distance_df)
 
 @pytest.fixture(scope='module')
 def clean_distances_df(testing_config_base, polling_locations_df):

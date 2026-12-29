@@ -16,7 +16,7 @@ from python.solver.constants import (
     DISTANCE_ORIG_LAT, DISTANCE_ORIG_LON,
     DISTANCE_DEST_LAT, DISTANCE_DEST_LON,
     DISTANCE_ID_ORIG, DISTANCE_ID_DEST, DISTANCE_SOURCE,
-    DISTANCE_SOURCE_DRIVING_DISTANCE,
+    DISTANCE_SOURCE_DRIVING,
 )
 
 _REQUIRED_RATIO_COLUMNS = (
@@ -118,10 +118,10 @@ def load_distances_csv(path: str) -> pd.DataFrame:
 
     if DISTANCE_SOURCE in distances.columns:
         sources = distances[DISTANCE_SOURCE].dropna().unique()
-        if not all('driving' in str(source) for source in sources):
+        if not all(DISTANCE_SOURCE_DRIVING in str(source) for source in sources):
             raise ValueError(
                 f'{path} is not a driving-distance file (source={list(sources)}); '
                 f'the detour-ratio diagnostic needs driving distances. '
-                f'Expected source containing {DISTANCE_SOURCE_DRIVING_DISTANCE!r}.'
+                f'Expected source containing {DISTANCE_SOURCE_DRIVING!r}.'
             )
     return distances
