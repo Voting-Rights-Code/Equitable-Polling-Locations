@@ -54,7 +54,7 @@ A test whose entire premise guards a since-deleted code path has no value even i
 
 ### Delivery Scripts
 
-`python/scripts/delivery_scripts/` holds scripts written to produce a specific client/analysis deliverable, similar to the R files.  These may be one off, or the maybe narrowly scoped repeated tooling. As such, these should follow the same TDD conventions as the R files do. Just like the R work, commit them alongside the deliverable they produced, for traceability.
+`python/scripts/delivery_scripts/` holds scripts written to produce a specific client/analysis deliverable, similar to the R files.  These may be one off, or the maybe narrowly scoped repeated tooling. As such, these should follow the same TDD conventions as the R files do. Commit the script, for traceability. The deliverable goes to the bucket, not to git: record its bucket path in the analysis guide.
 
 ## Key Conventions
 

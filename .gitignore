@@ -250,8 +250,8 @@ precinct_analysis_outputs/*/*
 !precinct_analysis_outputs/*/location_precinct_mismatches.csv
 !precinct_analysis_outputs/*/precinct_polling_location_crosswalk.csv
 !datasets/results/testing_results/*
-# Monongalia precinct analysis inputs. Not yet in the database, so git is
-# their record until the migration occurs.
+# Monongalia precinct analysis inputs. Git is their record: the precinct
+# analysis is a one-off, so they do not move to the database.
 !datasets/polling/Monongalia_County_WV/Monongalia_County_WV_potential_locations.csv
 !datasets/driving/Monongalia_County_WV/Monongalia_County_WV_driving_distances.csv
 !datasets/results/Monongalia_County_WV_results/Monongalia_County_WV_driving_original_configs.Monongalia_County_WV_metric_driving_time_results.csv

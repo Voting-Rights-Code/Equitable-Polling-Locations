@@ -97,7 +97,7 @@ The files are in the bucket `equitable-polling-analysis`, under `precinct-distan
 | `distance_analysis/20260727-012326/` | Second delivery. The maps have the changes that the county asked for, and the long drive routes are added. The numbers are the same as in the first delivery. |
 | `distance_analysis/20260731-054510/` | Corrected after the second delivery, and not sent to the county. Under the model's assignment, 634 blocks with no population have a different polling location. Nothing changes for a block with population. |
 | `flagged_precincts/20260716-224324/` | The flagged precincts, as delivered. This version has 3 of the 4 layers. |
-| `flagged_precincts/20260731-054510/` | A later version, not sent to the county. It adds the fourth layer, `flagged_unassigned_populated_blocks.gpkg`. |
+| `flagged_precincts/20260731-054510/` | A later version, not sent to the county. It adds a fourth (empty) layer, `flagged_unassigned_populated_blocks.gpkg` as a check. |
 
 We uploaded these files by hand on 2026-12-26. Each folder name is the time, in UTC, of the git commit that the files come from. The manifest in each folder was written by hand, and names that commit.
 
@@ -125,7 +125,7 @@ This order is also in the "Standard work flow" comment at the top of `Monongalia
 | 4 | Review `location_precinct_mismatches.csv`. | Records a decision for each disagreement. How to fill in the file is in the stop message of `check_poll_precinct_agreement()`, in [precinct_shape_functions.r](../../R/result_analysis/utility_functions/precinct_shape_functions.r#L300). |
 | 5 | `Rscript R/result_analysis/WV_state_file_corrections/Monongalia_reconciliation.r` | Builds the crosswalk from the decisions. |
 | 6 | Commit the mismatch file and `precinct_polling_location_crosswalk.csv`. | |
-| 7 | `Rscript R/result_analysis/scripts/extract_precincts.r Monongalia_County_WV.r` | Applies the decisions, measures and maps the drive times, and uploads. If it stops on new disagreements, repeat steps 4 to 7. |
+| 7 | `Rscript R/result_analysis/scripts/extract_precincts.r Monongalia_County_WV.r` | Applies the decisions, measures and maps the drive times, and uploads. If it stops on new disagreements, see [A second round of review](#a-second-round-of-review). |
 | 8 | `python -m python.scripts.delivery_scripts.fetch_long_drive_time_routes`, with the West Virginia routing server running | Fetches the long drive routes. |
 
 If the run in step 3 finds no disagreements, it does not stop. It goes on to measure, map and upload, as if step 7 were run. Skip steps 4 to 7, and go to step 8.
@@ -133,6 +133,14 @@ If the run in step 3 finds no disagreements, it does not stop. It goes on to mea
 The precinct 2, A and B image comes from `R/result_analysis/WV_state_file_corrections/Monongalia_question_precinct_2_a_b_plot.r`. It is not part of the run order.
 
 `extract_precincts.r` records each input in the upload's manifest, and stops on an input in git that has uncommitted changes. That is why steps 2 and 6 commit. For a review run, set `ALLOW_UNCOMMITTED_SOURCES <- TRUE` instead, and do not deliver its outputs. The general rule is in [One-off analyses](../analysis_storage.md#one-off-analyses).
+
+### A second round of review
+
+The scripts support only one round of review. This is a bug. Monongalia needed one round, so its results are not affected.
+
+If `extract_precincts.r` finds new disagreements after a review, it overwrites `location_precinct_mismatches.csv` with only the new rows. The earlier decisions are then missing, and the next run stops on the old disagreements again. Until this is fixed, copy the earlier rows from git back into the file, and then repeat steps 4 to 7.
+
+Many counties will need more than one round. Before you use this analysis for another county, make the fix in the [second review round ticket (#432)](https://github.com/Voting-Rights-Code/Equitable-Polling-Locations/issues/432).
 
 ### What to run again when an input changes
 

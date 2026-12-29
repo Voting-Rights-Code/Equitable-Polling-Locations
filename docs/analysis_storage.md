@@ -106,7 +106,7 @@ equitable-polling-analysis/
 
 ### Single deliveries
 
-A [single delivery](one_off_analyses/README.md#two-terms) is uploaded by hand, to its own deliverable folder under the analysis name. It has no manifest, and its name is not in `KNOWN_DELIVERABLES`. Record its bucket path in the analysis guide, under "What was delivered".
+A [single delivery](one_off_analyses/README.md#two-terms) is uploaded by hand, to its own deliverable folder under the analysis name. It has no manifest, and its name is not in `KNOWN_DELIVERABLES`. Record its bucket path in the analysis guide, under "What was delivered". A regular deliverable, such as the flagged precincts, can also be uploaded by hand. It then needs a manifest, written by hand.
 
 For example, the image of Monongalia precincts 2, A and B goes to:
 
