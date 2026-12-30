@@ -4,7 +4,7 @@ A working record of every branch on `origin`: what happened to its work, and
 whether to keep or delete it. It lives on `chore/branch-audit` and is not meant
 for `main`.
 
-Current as of **2026-11-28**, checked against `origin` (`git ls-remote --heads`)
+Current as of **2026-12-30**, checked against `origin` (`git ls-remote --heads`)
 and against GitHub's open PR list.
 
 ## How we work on this
@@ -46,7 +46,7 @@ it is not tracked.
 | `Author` | Who owns the branch. |
 | `Final action` | `Keep`, `Delete`, or `DECIDE` (still needs a call). |
 
-Totals on 2026-11-28: **15 rows**, one per branch on `origin`. **The Delete
+Totals on 2026-12-30: **15 rows**, one per branch on `origin`. **The Delete
 column is empty: nothing is awaiting deletion.**
 
 | Status | Keep | Delete | DECIDE |
@@ -55,6 +55,57 @@ column is empty: nothing is awaiting deletion.**
 | `epic branch` | 3 | | |
 | `merged` | 1 | | |
 | `not merged` | 8 | | 1 |
+
+Between 2026-11-28 and 2026-12-30, two rows came off and two went on.
+
+Off: both branches merged and were then deleted on `origin`.
+
+| Branch | PR | Merged into | Merged at | Merge commit |
+|---|---|---|---|---|
+| `feature/add_config` | #384 | `feature/driving-time-metric` | 2026-12-06 | `834230a5` |
+| `feature/380-deliverable-folder` | #381 | `delivery/Monongalia_County` | 2026-12-12 | `9b9265ae` |
+
+`feature/add_config` was kept because it held the only copy of the Monongalia
+driving-time config template. That template is now on `feature/driving-time-metric`.
+
+Six more branches were created and merged in this window, and deleted on `origin`
+on 2026-12-30 during this pass:
+
+| Branch | PR | Merged into | Merged at | Merge commit |
+|---|---|---|---|---|
+| `feature/411-duration-checks-match-distance` | #413 | `feature/driving-time-metric` | 2026-12-26 | `300e319b` |
+| `fix/324-drop-redundant-coordinate-columns` | #426 | `dev` | 2026-12-28 | `fb6752d5` |
+| `feature/372-reconciliation-csvs-location` | #420 | `feature/379-precinct-inputs-stay-in-git` | 2026-12-28 | `23d6f229` |
+| `feature/379-precinct-inputs-stay-in-git` | #419, #429 | `feature/377-precinct-workflow-docs` | 2026-12-28 | `9bab2212`, `17e3a5e8` |
+| `feature/377-precinct-workflow-docs` | #400 | `delivery/Monongalia_County` | 2026-12-29 | `c204417a` |
+| `feature/307-fix-source-column-semantics` | #414 | `feature/driving-time-metric` | 2026-12-29 | `7e4b50e6` |
+
+The branches of #372 and #379 were stacked on the branch of #377, and reached the
+epic through #400.
+
+Evidence for these six, checked before the deletion: each tip was an ancestor of
+`dev` or of its epic, each tip equaled the head commit of its last merged PR, and
+no revert of any of them was found on `dev` or on the two epics.
+
+`feature/377-precinct-workflow-docs` was the base of the open PR #417. Deleting it
+closed that PR; see "Before deleting, check for dependents".
+
+On, with an open PR: `feature/401-tarrant-closure-analysis-docs` (#417) and
+`fix/416-record-model-run-origin` (#428).
+
+Ten branches were created, merged and deleted in the same window, so they never
+had rows:
+
+- Into `dev`: `fix/385-pytest-w-error` (#390), `docs/team-writing-skill` (#391),
+  `fix/solver-pandas-deprecations` (#396), `chore/388-devcontainer-rebuild` (#397)
+  and `docs/374-mark-archived-r-scripts` (#427).
+- Into `feature/driving-time-metric`: `feature/229-set-defaults-for-metric` (#393),
+  `392-driving-time-test-that-every-tracked-yaml_template-generates-configs-that-load`
+  (#394), `feature/231-add-metric-defaults-to-R` (#398),
+  `feature/234-distance-duration-column-fixes` (#399) and
+  `feature/409-pandas-fixes-and-log-duration-test` (#410).
+
+### The 2026-11-28 pass
 
 Between 2026-10-04 and 2026-11-28, four rows came off and two went on.
 
@@ -141,19 +192,20 @@ The earlier backlog was cleared on 2026-09-27, in two passes, taking the CSV fro
 
 Every branch was checked for open-PR dependents first (see "Before deleting,
 check for dependents"); none had any, and all 9 open PRs survived the sweep.
-`ARCHIVE/original_code` is the only `merged` row left, and
-`feature/docker-backup` is the only open question.
+After that sweep, `ARCHIVE/original_code` was the only `merged` row left, and
+`feature/docker-backup` was the only open question.
 
 ## Where things stand
 
-### Open PRs — 4
+### Open PRs — 5
 
 | PR | Branch → base | Author | Notes |
 |---|---|---|---|
 | #54 | `feature/modular-distance-calculations` → `main` | orthorhombic | draft, opened 2024-09 |
 | #56 | `OSM_GMaps_Compare` → `main` | jmlar | outside contributor, opened 2024-10 |
 | #198 | `feature/CVAP` → `main` | Amasus | epic |
-| #381 | `feature/380-deliverable-folder` → `delivery/Monongalia_County` | abd1tus | draft, Monongalia milestone (#380) |
+| #417 | `feature/401-tarrant-closure-analysis-docs` → `delivery/Monongalia_County` | Amasus | Tarrant closure analysis guide (#401) |
+| #428 | `fix/416-record-model-run-origin` → `feature/driving-time-metric` | Amasus | records who and what made a model run (#416) |
 
 **Merge order for the Monongalia epic is not tracked here.** It lives in
 `docs/development/monongalia_cleanup_plan.md` on the epic. Do not re-derive it in
@@ -183,19 +235,12 @@ Delivery branches can deliberately skip `dev`: `delivery/*` branches are
 sometimes cut straight from `main` so a client delivery isn't tied to unrelated
 `dev` work.
 
-### Kept, not merged, no open PR — 5
+### Kept, not merged, no open PR — 4
 
 Marked Keep in the CSV:
 
 - `chore/branch-audit`: this audit. Not meant for `main`.
 - `feature/279-distance-data-census-type` (CVAP integration): parked.
-- `feature/add_config` (`epic-driving-time-metric`): **holds the only copy of the
-  Monongalia driving-time config template**,
-  `datasets/configs/Monongalia_County_WV_driving_original_configs/config_template_Monongalia_log_drive.yaml_template`
-  (`c073c9f3`, 2026-07-05). It was cut from `feature/driving-time-metric` at
-  `a0c4deba`. The Monongalia results the precinct analysis reads were generated from
-  configs this template makes. Do not delete it until the template lands on
-  `feature/driving-time-metric`.
 - `feature/OSM_GMaps_compare` (distinct from the 2024 `OSM_GMaps_Compare`): parked.
 - `feature/RDH-pop` (RDH block-level population data): parked.
 
@@ -297,6 +342,12 @@ gh pr list --state open --json number,headRefName,baseRefName \
 Do this rather than trusting a note in the CSV: the answer changes every time
 a PR merges or retargets, so a recorded value goes stale while the query cannot.
 The `Merge notes` column is not the place for it.
+
+Do not rely on GitHub to retarget the PR. On 2026-12-30,
+`feature/377-precinct-workflow-docs` was deleted while it was the base of #417.
+All of its work was covered by its merged PR #400, but GitHub still closed #417 in
+the same second. #417 was reopened and retargeted to `delivery/Monongalia_County`
+about a minute later. GitHub's record does not show how the branch was deleted.
 
 If a PR has already closed this way, it is recoverable: push the deleted base
 branch back at the SHA it was deleted at, `gh pr reopen <n>`, then retarget.
