@@ -115,3 +115,16 @@ def test_final_statistics(testing_config_penalty):
     assert round(penalty_model.kp1, 2) == 5723.48
     assert round(penalty_model.kp2, 2) == 6339.56
     assert round(penalty_model.penalty, 2) == 308.04
+
+
+def test_run_closes_penalty_log(testing_config_penalty, tmp_path, monkeypatch):
+    ''' The penalty log file is closed, with its statistics written, when run() returns. '''
+    monkeypatch.setattr(testing_config_penalty, 'log_file_path', str(tmp_path / 'penalty_run.log'))
+    penalize_model = ModelRun(testing_config_penalty, True)._penalize_model
+    penalty_log_file = penalize_model._penalty_log_file
+
+    penalize_model.run()
+
+    assert penalty_log_file.closed
+    penalty_log = (tmp_path / 'penalty_run.penalty.log').read_text(encoding='utf-8')
+    assert 'KP Optimal = 5945.84' in penalty_log

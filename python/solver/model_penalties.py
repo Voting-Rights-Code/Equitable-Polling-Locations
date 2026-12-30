@@ -276,10 +276,11 @@ class PenalizeModel:
 
 
     def _close_log(self):
-        # Check if the log is available without causing it to evaluate
-        if '_penalty_log' in self.__dict__:
-            self._penalty_log_file.close()
-            del self._penalty_log_file
+        # Read __dict__, because reading the cached property would open the file.
+        # The value is None when the config has no log_file_path.
+        penalty_log_file = self.__dict__.pop('_penalty_log_file', None)
+        if penalty_log_file:
+            penalty_log_file.close()
 
 
     def run(self) -> pd.DataFrame:
