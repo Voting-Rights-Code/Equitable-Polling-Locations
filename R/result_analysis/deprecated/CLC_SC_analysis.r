@@ -1,5 +1,5 @@
 #######
-#NOTE: this file is deprecated. It is not compatible with the new graph_functions
+#NOTE: this file is deprecated. It does not run. It is not compatible with the new graph_functions
 #structure that reads data from the config files
 #######
 

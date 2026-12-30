@@ -1,3 +1,9 @@
+#######
+#NOTE: this file is archived sample code. It does not run, because the shared
+#functions that it loads have moved and changed since it was written.
+#It is not maintained. For current analyses, see R/result_analysis/Basic_analysis.r
+#######
+
 library(here)
 
 #######

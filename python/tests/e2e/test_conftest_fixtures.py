@@ -109,8 +109,7 @@ class TestE2eTestDataContent:
         df = pd.read_csv(e2e_test_data['potential_locations'])
         assert len(df) == 18, f'Expected 18 rows, got {len(df)}'
         assert list(df.columns) == [
-            'Location', 'Address', 'Location type',
-            'Latitude', 'Longitude', 'Lat, Lon',
+            'Location', 'Address', 'Location type', 'Lat, Lon',
         ], f'Unexpected columns: {list(df.columns)!r}'
 
     def test_log_distances_have_distance_m_column(self, e2e_test_data):

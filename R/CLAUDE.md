@@ -12,7 +12,8 @@ Result analysis and visualization scripts. Secondary to the Python solver — us
 | `result_analysis/Basic_analysis_configs/` | Per-config-set config files for `Basic_analysis.r` |
 | `result_analysis/WV_state_file_corrections/` | Persistent per-county reconciliation scripts (human-reviewed corrections) |
 | `result_analysis/utility_functions/` | Shared functions: storage, graphs, maps, config loading |
-| `result_analysis/deprecated/` | Archived historical analyses |
+| `result_analysis/deprecated/` | Archived analyses, kept as sample code. They do not run; do not repair them. |
+| `result_analysis/testing_model_functionality/deprecated/` | Archived model checks, kept as sample code. They do not run; do not repair them. |
 | `tests/` | Manual verification scripts (not automated) |
 
 Key libraries: `data.table`, `ggplot2`, `sf`, `bigrquery`, `googleCloudStorageR`, `yaml`, `plotly`. No formal R package structure — standalone analysis scripts.
