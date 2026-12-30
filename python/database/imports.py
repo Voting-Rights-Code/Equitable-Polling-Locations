@@ -9,6 +9,8 @@ from typing import Dict, Optional, List
 import numpy as np
 import pandas as pd
 import sqlalchemy
+from google.api_core.exceptions import NotFound
+from google.cloud.bigquery import SchemaField
 from sqlalchemy import inspect
 
 # Must load python.solver before the models below.
@@ -26,6 +28,28 @@ from . import sqlalchemy_main
 DB_INTEGER = 'INTEGER'
 DB_FLOAT = 'FLOAT'
 DB_BOOLEAN = 'BOOLEAN'
+DB_STRING = 'STRING'
+DB_DATETIME = 'DATETIME'
+
+# The type names that BigQuery reports for the columns of a table.
+BIGQUERY_TYPE_BY_MODEL_TYPE = {
+    sqlalchemy.String: DB_STRING,
+    sqlalchemy.Integer: DB_INTEGER,
+    sqlalchemy.Float: DB_FLOAT,
+    sqlalchemy.Boolean: DB_BOOLEAN,
+    sqlalchemy.DateTime: DB_DATETIME,
+}
+
+DB_REQUIRED_MODE = 'REQUIRED'
+
+# The tables that a model run writes to after the solve.
+RUN_MODELS = (
+    models.ModelRun,
+    models.Result,
+    models.EDES,
+    models.PrecintDistance,
+    models.ResidenceDistance,
+)
 
 @dataclass
 class ImportResult:
@@ -528,3 +552,94 @@ def validate_csv_columns(model_class: sqlalchemy_main.ModelBaseType, df: pd.Data
                     # pylint: disable-next=line-too-long
                     f'Unknown value type for column `{expected_name}` type {expected_type} with value of "{val}" on row num {row_num}'
                 )
+
+
+def _bigquery_type(column: sqlalchemy.Column) -> str:
+    '''
+    Returns the type name that BigQuery reports for a model column.
+
+    Args:
+        column: The model column.
+
+    Returns:
+        The BigQuery type name, for example STRING.
+
+    Raises:
+        ValueError: If BIGQUERY_TYPE_BY_MODEL_TYPE does not have the type of the column.
+    '''
+    for model_type, bigquery_type in BIGQUERY_TYPE_BY_MODEL_TYPE.items():
+        if isinstance(column.type, model_type):
+            return bigquery_type
+    raise ValueError(
+        f'No BigQuery type is known for column `{column.name}` type {column.type}. '
+        'Add the type to BIGQUERY_TYPE_BY_MODEL_TYPE.'
+    )
+
+
+def find_table_problems(model_class: sqlalchemy_main.ModelBaseType, table_fields: List[SchemaField]) -> List[str]:
+    '''
+    Finds the differences between a table and its model that make an upload fail.
+
+    An extra column is a problem only if it is required and has no default value, because
+    BigQuery accepts an upload that leaves out any other column.
+
+    Args:
+        model_class: The model that the code uses to write to the table.
+        table_fields: The columns that the table has in BigQuery.
+
+    Returns:
+        One sentence for each problem. Empty if an upload can work.
+
+    Raises:
+        ValueError: If a model column has a type with no known BigQuery type.
+    '''
+    table_name = model_class.__tablename__
+    inspector = inspect(model_class)
+    model_column_names = {column.name for column in inspector.columns}
+    fields_by_name = {field.name: field for field in table_fields}
+
+    problems: List[str] = []
+    for column in inspector.columns:
+        expected_type = _bigquery_type(column)
+        field = fields_by_name.get(column.name)
+        if field is None:
+            problems.append(f'Table `{table_name}`: column `{column.name}` ({expected_type}) is missing.')
+        elif field.field_type != expected_type:
+            problems.append(
+                f'Table `{table_name}`: column `{column.name}` is {field.field_type}, '
+                f'but the code writes {expected_type}.'
+            )
+
+    for field in table_fields:
+        is_extra = field.name not in model_column_names
+        if is_extra and field.mode == DB_REQUIRED_MODE and field.default_value_expression is None:
+            problems.append(
+                f'Table `{table_name}`: column `{field.name}` is required, but the code does not write it.'
+            )
+
+    return problems
+
+
+def find_run_table_problems(environment: Environment) -> List[str]:
+    '''
+    Finds the differences that make the upload of a model run fail.
+
+    Args:
+        environment: The database environment that the run writes to.
+
+    Returns:
+        One sentence for each problem in any table of RUN_MODELS. Empty if an upload can work.
+    '''
+    client = query.bigquery_client(environment)
+
+    problems: List[str] = []
+    for model_class in RUN_MODELS:
+        table_name = model_class.__tablename__
+        try:
+            table = client.get_table(f'{environment.dataset}.{table_name}')
+        except NotFound:
+            problems.append(f'Table `{table_name}` is missing.')
+            continue
+        problems.extend(find_table_problems(model_class, table.schema))
+
+    return problems

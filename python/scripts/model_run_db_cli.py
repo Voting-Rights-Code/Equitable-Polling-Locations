@@ -20,6 +20,7 @@ import sys
 
 from tqdm import tqdm
 
+from python.database.imports import find_run_table_problems
 from python.database.query import Query
 from python.solver.model_config import PollingModelConfig
 from python.solver.model_run import ModelRun, OUT_TYPE_CSV, OUT_TYPE_DB
@@ -159,6 +160,16 @@ def main(args: argparse.Namespace):
     valid, configs = load_configs(args.configs, logdir, environment)
     if not valid:
         sys.exit(1)
+
+    # The upload comes after the solve, so a table that does not match would lose the results.
+    if outtype == OUT_TYPE_DB:
+        table_problems = find_run_table_problems(environment)
+        if table_problems:
+            print(f'No model was run. The tables in {environment} do not match the code:')
+            for table_problem in table_problems:
+                print(f'  {table_problem}')
+            print('See docs/database.md, section "Tables that do not match the code stop the run".')
+            sys.exit(1)
 
     total_files: int = len(configs)
 
