@@ -163,8 +163,8 @@ def demographic_summary(demographic_df: pd.DataFrame, result_df: pd.DataFrame, b
         #merge the datasets
         result = pd.concat([result[[DOMAIN_WEIGHTED_DIST, RESULT_AVG_DIST]], demographic_ede], axis=1)
 
-        #add distance_type back in
-        result[DISTANCE_DISTANCE_TYPE] = distance_type_value[0]
+    #add distance_type back in
+    result[DISTANCE_DISTANCE_TYPE] = distance_type_value[0]
 
     return result
 
