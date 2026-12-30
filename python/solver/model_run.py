@@ -2,6 +2,7 @@
 This file sets up a pyomo/scip run based on a config instance
 '''
 
+import math
 import os
 import warnings
 import functools
@@ -14,7 +15,7 @@ from python.database.query import Query
 from python.utils import build_distance_file_path
 from python.utils.directory_constants import RESULTS_BASE_DIR
 
-from .constants import DISTANCE_ID_DEST, DISTANCE_ID_ORIG, DATA_SOURCE_CSV
+from .constants import DISTANCE_DISTANCE, DISTANCE_ID_DEST, DISTANCE_ID_ORIG, DATA_SOURCE_CSV
 
 from .run_setup import RunSetup
 
@@ -83,13 +84,12 @@ class ModelRun():
     def _initial_result_df(self) -> pd.DataFrame:
         '''
         The raw result DataFrame from the solved model containing only the matched residences
-        and precinct, before penalties are applied.
+        and precinct, before penalties are applied. In a log_distance run, distance is still a log.
         '''
 
         return incorporate_result(
             dist_df=self.run_setup.dist_df,
             model=self._solved_ea_model,
-            log_distance=self._config.log_distance,
         )
 
     @functools.cached_property
@@ -103,8 +103,21 @@ class ModelRun():
 
     @functools.cached_property
     def result_df(self) -> pd.DataFrame:
-        ''' The final result DataFrame from the solved model after penalties are applied. '''
-        return self._penalize_model.run()
+        '''
+        The final result DataFrame: the result of the penalty code if the config has penalized sites,
+        otherwise the regular result.
+
+        Distance is in the unit of the metric (meters or seconds), also in a log_distance run.
+        '''
+        result_df = self._initial_result_df
+        if self._config.penalized_sites:
+            result_df = self._penalize_model.run()
+
+        # Convert only here: the penalty scores need the same log scale as alpha
+        if self._config.log_distance:
+            result_df = result_df.assign(**{DISTANCE_DISTANCE: math.e**result_df[DISTANCE_DISTANCE]})
+
+        return result_df
 
     @functools.cached_property
     def _alpha_new(self) -> float:
