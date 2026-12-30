@@ -3,6 +3,7 @@ and checks that the resulta are consistent. As such, this is a point check only,
 
 # pylint: disable=redefined-outer-name
 
+import dataclasses
 import logging
 
 import numpy as np
@@ -11,7 +12,9 @@ import pytest
 import os
 
 from python.solver import model_factory
-from python.solver.constants import DISTANCE_WEIGHTED_DIST, RESULT_KP_FACTOR
+from python.solver.constants import (
+    DISTANCE_DISTANCE_TYPE, DISTANCE_TYPE_HAVERSINE_DISTANCE, DISTANCE_WEIGHTED_DIST, RESULT_KP_FACTOR,
+)
 from python.solver.model_results import compute_kp_score
 from python.solver.model_run import ModelRun
 from python.tests.constants import TEST_KP_FACTOR, TESTING_RESULTS_DIR
@@ -188,6 +191,15 @@ def test_ede_df(testing_config_base):
     file_edes_data['avg_dist'] = file_edes_data['avg_dist'].round(9)
 
     pd.testing.assert_frame_equal(left=test_edes_data, right=file_edes_data, check_exact=True)
+
+
+def test_ede_df_has_distance_type_with_beta_zero(testing_config_base):
+    '''With beta 0, edes still says what avg_dist measures.'''
+    config_beta_zero = dataclasses.replace(testing_config_base, beta=0)
+    demographic_ede = ModelRun(config_beta_zero).demographic_ede
+
+    assert DISTANCE_DISTANCE_TYPE in demographic_ede.columns
+    assert (demographic_ede[DISTANCE_DISTANCE_TYPE] == DISTANCE_TYPE_HAVERSINE_DISTANCE).all()
 
 
 def test_fixed_capacity(
