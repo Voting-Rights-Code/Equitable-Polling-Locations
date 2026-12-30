@@ -137,8 +137,6 @@ celerybeat.pid
 
 # Environments
 .env
-# Intentionally tracked: sets COMPOSE_PROJECT_NAME for the sibling ORS compose file.
-!.devcontainer/.env
 .venv
 env/
 venv/
@@ -242,14 +240,16 @@ datasets/ors_graphs/*
 !datasets/precincts/**/*
 !datasets/driving/testing/*
 !datasets/polling/testing/*
-# location_precinct_mismatches.csv (under precinct_analysis_outputs/) is the
-# reconciliation record check_poll_precinct_agreement() overwrites on every
-# run -- git history here is the only record of past correction rounds. Keep
-# this un-ignored.
-!precinct_analysis_outputs/**/*
+# Precinct analysis outputs go to the bucket, not to git. The exceptions, for
+# every county, are the two files that record decisions a person made: the
+# reviewed mismatches, whose git history is the only record of past review
+# rounds, and the crosswalk built from them.
+precinct_analysis_outputs/*/*
+!precinct_analysis_outputs/*/location_precinct_mismatches.csv
+!precinct_analysis_outputs/*/precinct_polling_location_crosswalk.csv
 !datasets/results/testing_results/*
-# Monongalia precinct analysis inputs (#376). Not yet in the database, so git is
-# their record until the precinct workflow reads from the DB (#379).
+# Monongalia precinct analysis inputs. Git is their record: the precinct
+# analysis is a one-off, so they do not move to the database.
 !datasets/polling/Monongalia_County_WV/Monongalia_County_WV_potential_locations.csv
 !datasets/driving/Monongalia_County_WV/Monongalia_County_WV_driving_distances.csv
 !datasets/results/Monongalia_County_WV_results/Monongalia_County_WV_driving_original_configs.Monongalia_County_WV_metric_driving_time_results.csv

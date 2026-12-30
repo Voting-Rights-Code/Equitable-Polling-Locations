@@ -159,10 +159,9 @@ def get_potential_locations_data(
     # The potential locations data needs further processing:
     # 1. add a destination type column
     potential_locations_df[DISTANCE_DEST_TYPE] = DISTANCE_DEST_TYPE_POLLING
-    potential_locations_df[DISTANCE_DEST_TYPE].mask(
+    potential_locations_df[DISTANCE_DEST_TYPE] = potential_locations_df[DISTANCE_DEST_TYPE].mask(
         potential_locations_df[POT_LOC_LOCATION_TYPE].str.contains(POT_LOC_LOCATION_TYPE_POTENTIAL_SUBSTR),
         DISTANCE_DEST_TYPE_POTENTIAL,
-        inplace=True,
     )
 
     # 2. change the lat, long into two columns
@@ -434,7 +433,8 @@ def build_distance_data(
     if log_distance:
         distance_df[DISTANCE_SOURCE] = DISTANCE_SOURCE_LOG_WITH_SPACE + distance_df[DISTANCE_SOURCE]
         #TODO: why are there 0 distances showing up?
-        distance_df[DISTANCE_DISTANCE_M].mask(distance_df[DISTANCE_DISTANCE_M] == 0.0, 0.001, inplace=True)
+        zero_distance = distance_df[DISTANCE_DISTANCE_M] == 0.0
+        distance_df[DISTANCE_DISTANCE_M] = distance_df[DISTANCE_DISTANCE_M].mask(zero_distance, 0.001)
         distance_df[DISTANCE_DISTANCE_M] = np.log(distance_df[DISTANCE_DISTANCE_M])
 
     # Ensure DISTANCE_ID_ORIG and DISTANCE_ID_DEST are strings
@@ -684,17 +684,15 @@ def filter_dest_type(distance_df: pd.DataFrame, year_list: list[str]):
     #select data based on year
     #mark everything but bg_centroid as potential
     #then mark location_types with correct years as
-    distance_df[DISTANCE_DEST_TYPE].mask(
+    distance_df[DISTANCE_DEST_TYPE] = distance_df[DISTANCE_DEST_TYPE].mask(
         distance_df[DISTANCE_DEST_TYPE] != TIGER20_BG_CENTROID,
         DISTANCE_DEST_TYPE_POTENTIAL,
-        inplace=True,
     )
 
     # Set the dest_type to polling for every row that has a location_type like "2018" or "2020" from the year_list
-    distance_df[DISTANCE_DEST_TYPE].mask(
+    distance_df[DISTANCE_DEST_TYPE] = distance_df[DISTANCE_DEST_TYPE].mask(
         distance_df[DISTANCE_LOCATION_TYPE].str.contains('|'.join(year_list)),
         DISTANCE_DEST_TYPE_POLLING,
-        inplace=True,
     )
 
 

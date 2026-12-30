@@ -1,0 +1,8 @@
+# Used only by the rebuild procedure in CONTRIBUTING.md, step 3. Given as a
+# second compose file, it replaces only the image name of the app service,
+# so that the tests run on the new image (tag `candidate`) before that image
+# becomes `latest`. It is a file, and not made by a shell command, so that
+# the step is the same in PowerShell and in a Mac or Linux terminal.
+services:
+    app:
+        image: equitable-polling-locations-app:candidate

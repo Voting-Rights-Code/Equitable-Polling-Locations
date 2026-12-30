@@ -43,8 +43,8 @@ def incorporate_result(dist_df: pd.DataFrame, model: pyo.ConcreteModel, log_dist
     matching_df = pd.DataFrame(matching_list, columns = [DISTANCE_ID_ORIG, DISTANCE_ID_DEST, RESULT_MATCHING])
 
     #the matching doesn't always give an integer value. Replace the value with the integer it would round to   
-    matching_df[RESULT_MATCHING].mask(matching_df[RESULT_MATCHING] >= 0.5, 1, inplace=True)
-    matching_df[RESULT_MATCHING].mask(matching_df[RESULT_MATCHING] < 0.5, 0, inplace=True)
+    matching_df[RESULT_MATCHING] = matching_df[RESULT_MATCHING].mask(matching_df[RESULT_MATCHING] >= 0.5, 1)
+    matching_df[RESULT_MATCHING] = matching_df[RESULT_MATCHING].mask(matching_df[RESULT_MATCHING] < 0.5, 0)
 
     #merge with dist_df
     result_df = pd.merge(dist_df, matching_df, on=[DISTANCE_ID_ORIG, DISTANCE_ID_DEST])

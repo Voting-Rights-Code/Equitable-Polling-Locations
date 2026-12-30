@@ -89,11 +89,23 @@ With every block assigned to a polling location, we flag the far blocks under bo
 | Flagged precincts | 4 map layers of uncertain block assignments and odd precincts, from step 1 | The review in steps 1 to 3 |
 | Long drive routes | The driving route for each populated block that is more than 30 minutes from its polling location | Where the longest drives go |
 
+The files are in the bucket `equitable-polling-analysis`, under `precinct-distance-analyses/Monongalia_County_WV_precinct_analysis/`:
+
+| Folder | What it is |
+|---|---|
+| `distance_analysis/20260716-224324/` | First delivery of the distance analysis |
+| `distance_analysis/20260727-012326/` | Second delivery. The maps have the changes that the county asked for, and the long drive routes are added. The numbers are the same as in the first delivery. |
+| `distance_analysis/20260731-054510/` | Corrected after the second delivery, and not sent to the county. Under the model's assignment, 634 blocks with no population have a different polling location. Nothing changes for a block with population. |
+| `flagged_precincts/20260716-224324/` | The flagged precincts, as delivered. This version has 3 of the 4 layers. |
+| `flagged_precincts/20260731-054510/` | A later version, not sent to the county. It adds a fourth (empty) layer, `flagged_unassigned_populated_blocks.gpkg` as a check. |
+
+We uploaded these files by hand on 2026-12-26. Each folder name is the time, in UTC, of the git commit that the files come from. The manifest in each folder was written by hand, and names that commit.
+
 ### Single deliveries
 
 | Delivery | What it asked | Bucket path |
 |---|---|---|
-| Image of precincts 2, A and B | How precinct 2 relates to 2A, 2B, A and B, so that we could decide the split and the drops in step 3 | Not uploaded yet. It goes to `precinct-distance-analyses/Monongalia_County_WV_precinct_analysis/precinct_2_a_b_split/<datestamp>/`. Replace this with the full path after the upload. |
+| Image of precincts 2, A and B | How precinct 2 relates to 2A, 2B, A and B, so that we could decide the split and the drops in step 3 | `precinct-distance-analyses/Monongalia_County_WV_precinct_analysis/precinct_2_a_b_split/20260713-020031/precinct_2_a_b_split.png` |
 
 ## To run it again
 
@@ -113,7 +125,7 @@ This order is also in the "Standard work flow" comment at the top of `Monongalia
 | 4 | Review `location_precinct_mismatches.csv`. | Records a decision for each disagreement. How to fill in the file is in the stop message of `check_poll_precinct_agreement()`, in [precinct_shape_functions.r](../../R/result_analysis/utility_functions/precinct_shape_functions.r#L300). |
 | 5 | `Rscript R/result_analysis/WV_state_file_corrections/Monongalia_reconciliation.r` | Builds the crosswalk from the decisions. |
 | 6 | Commit the mismatch file and `precinct_polling_location_crosswalk.csv`. | |
-| 7 | `Rscript R/result_analysis/scripts/extract_precincts.r Monongalia_County_WV.r` | Applies the decisions, measures and maps the drive times, and uploads. If it stops on new disagreements, repeat steps 4 to 7. |
+| 7 | `Rscript R/result_analysis/scripts/extract_precincts.r Monongalia_County_WV.r` | Applies the decisions, measures and maps the drive times, and uploads. If it stops on new disagreements, see [A second round of review](#a-second-round-of-review). |
 | 8 | `python -m python.scripts.delivery_scripts.fetch_long_drive_time_routes`, with the West Virginia routing server running | Fetches the long drive routes. |
 
 If the run in step 3 finds no disagreements, it does not stop. It goes on to measure, map and upload, as if step 7 were run. Skip steps 4 to 7, and go to step 8.
@@ -122,6 +134,14 @@ The precinct 2, A and B image comes from `R/result_analysis/WV_state_file_correc
 
 `extract_precincts.r` records each input in the upload's manifest, and stops on an input in git that has uncommitted changes. That is why steps 2 and 6 commit. For a review run, set `ALLOW_UNCOMMITTED_SOURCES <- TRUE` instead, and do not deliver its outputs. The general rule is in [One-off analyses](../analysis_storage.md#one-off-analyses).
 
+### A second round of review
+
+The scripts support only one round of review. This is a bug. Monongalia needed one round, so its results are not affected.
+
+If `extract_precincts.r` finds new disagreements after a review, it overwrites `location_precinct_mismatches.csv` with only the new rows. The earlier decisions are then missing, and the next run stops on the old disagreements again. Until this is fixed, copy the earlier rows from git back into the file, and then repeat steps 4 to 7.
+
+Many counties will need more than one round. Before you use this analysis for another county, make the fix in the [second review round ticket (#432)](https://github.com/Voting-Rights-Code/Equitable-Polling-Locations/issues/432).
+
 ### What to run again when an input changes
 
 | Input that changed | Run again from |
@@ -129,6 +149,8 @@ The precinct 2, A and B image comes from `R/result_analysis/WV_state_file_correc
 | The state precinct map, the census blocks or census table P3 | Step 1 |
 | The county's precinct list, census table P4, the driving distances, the potential locations or the optimization results | Step 3 |
 | The review of the mismatch file | Step 5 |
+
+If only the optimization results changed, skip step 8. The long drive routes use the current precincts and the driving distances, not the model's assignment, so they stay the same.
 
 ### Inputs
 
@@ -142,9 +164,9 @@ These files come from outside the analysis. The files that one step writes and a
 | Census block groups | `datasets/census/tiger/Monongalia_County_WV/` | census pull, below | Step 7, for the density graphs |
 | Census table P3 | `datasets/census/redistricting/Monongalia_County_WV/` | census pull, below | Steps 1 and 7 |
 | Census table P4 | `datasets/census/redistricting/Monongalia_County_WV/` | census pull, below | Step 7 |
-| Potential locations | `datasets/polling/Monongalia_County_WV/` | git, until the DB-inputs ticket (#379) | Steps 7 and 8 |
-| Driving distances | `datasets/driving/Monongalia_County_WV/` | git, until #379 | Step 7 |
-| Optimization results | `datasets/results/Monongalia_County_WV_results/` | git, until #379 | Step 7 |
+| Potential locations | `datasets/polling/Monongalia_County_WV/` | git | Steps 7 and 8 |
+| Driving distances | `datasets/driving/Monongalia_County_WV/` | git | Step 7 |
+| Optimization results | `datasets/results/Monongalia_County_WV_results/` | git | Step 7 |
 | Model config | `datasets/configs/Monongalia_County_WV_driving_original_configs/Monongalia_County_WV_metric_driving_time.yaml` | not in git | Step 8, for the location and census year only |
 
 A county's own precinct file goes in `datasets/precincts/<LOCATION>/`, as `Precincts_by_Location.csv` does for Monongalia.
@@ -177,8 +199,8 @@ The scripts write every output to `precinct_analysis_outputs/Monongalia_County_W
 | `long_drive_time_routes.geojson` | Step 8 | The route of each populated block that is more than 30 minutes from its polling location | | Long drive routes |
 | `precinct_2_a_b_split.png` | The precinct 2, A and B script | Precincts 2, A and B from the state map | | Single delivery |
 
-The outputs in this folder are also in git today. The precinct uploads ticket (#340) stops tracking them, after their upload is checked.
+Git ignores the outputs in this folder, except `location_precinct_mismatches.csv` and `precinct_polling_location_crosswalk.csv`. Those two stay in git because they record decisions that a person made. The same rule applies to every county. The delivered outputs are in the bucket: see [What was delivered](#what-was-delivered).
 
 ### Where the deliveries go
 
-`extract_precincts.r` uploads the distance analysis to `equitable-polling-analysis/precinct-distance-analyses/Monongalia_County_WV_precinct_analysis/distance_analysis/<datestamp>/`. The flagged precincts and the long drive routes have no upload step yet; the precinct uploads ticket (#340) adds them. The precinct 2, A and B image is uploaded by hand, and its bucket path is recorded in [Single deliveries](#single-deliveries).
+`extract_precincts.r` uploads the distance analysis to `equitable-polling-analysis/precinct-distance-analyses/Monongalia_County_WV_precinct_analysis/distance_analysis/<datestamp>/`. No script uploads the flagged precincts, the long drive routes or the precinct 2, A and B image. Upload them by hand, and record their bucket paths in [What was delivered](#what-was-delivered).
