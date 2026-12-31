@@ -1,10 +1,10 @@
 # Tarrant closure analysis
 
-Upon seeing Tarrant county closures, VRC asked whether Tarrant County, TX, closed polling locations in 2025 and 2026 at a higher rate where more Latine voters live. For each closed location, we measured how many Latine and White voters the location served before it closed. We then modelled the probability of closure from those numbers. We did the same for the 215 locations that the optimization model selects without race as an input. In all comparisons except the one against our model, we found that Latine and less white neighborhoods were more likely to have polling locations closed. Analysis was shown to multiple parties, including LULAC and Texas Civil Rights Project. This is a pro bono investigation.
+Upon seeing Tarrant county closures, VRC asked whether Tarrant County, TX, closed polling locations in 2025 and 2026 at a higher rate where more Latine potential voters live. For each location, we measured how many Latine and White potential voters the location served. We then modelled the probability of closure from those numbers. We did the same for the 215 locations that the optimization model selects without race as an input. Among locations of similar size, those that served a higher share of Latine potential voters were more likely to close in 2025 and under the proposed 2026 list. The enacted 2026 list shows a weaker pattern in the same direction. The locations that our model selects do not show it. At the same size, the White share of potential voters shows no clear effect. Analysis was shown to multiple parties, including LULAC and Texas Civil Rights Project. This is a pro bono investigation.
 
 ## The question
 
-The central question is a regression of whether or not a poll was closed against the independent variables of white, hispanic and the interaction of white and hispanic. Closures were computed relative to the polls open in 2024 or 2025. Closure probabilities were computed against the 2025 and 2026 locations and the model's race neutral 215 location choice.
+The question is whether vote centers serving white potential voters were less likely to be closed than other vote centers in 2025 and whether those serving more Latine populations were more likely to be closed. Further, if there are demographic differences, do they persist through the 2026 polling location changes.
 
 ## How we answer it
 
@@ -21,6 +21,10 @@ The model:
 ```dropped ~ hispanic + white + (hispanic):(white)```
 Once run linear. Once run logistic. The assigned demographics are those from the assignments on the year when the poll was left open.
 
+We do this in both levels and shares:
+1. **Levels.** The script uses the number of Latine and White potential voters that each location serves. Larger locations serve more of both groups, and are less likely to close, so the levels partly measure the size of the location.
+2. **Shares.** A separate logistic regression, which is not in the script, uses the Latine share of the potential voters and holds the size of the location fixed: ```dropped ~ hispanic / population + log(population)```. Here `/` is division. The same regression was run with the White share.
+
 Outputs:
 Graphs of each model comparing 
 * 2026 actual and proposed sites against 2025 and 2024 openings
@@ -31,10 +35,11 @@ Graphs of each model comparing
 
 1. **One location name is changed by hand.** The 2025 data names one location "Volante of Grapevine". The 2024 and 2026 data name it "Dancing River By Volante Senior Living". The script changes the 2025 name to the later name. Without this change, the location counts as a closure after 2024. If another location changes its name in new data, it needs the same change.
 2. **The enacted 2026 list is one location short.** The county's list has 224 locations. Our data has 223. See the proposed-vs-enacted ticket (#354).
+3. **The regression does not show why a location closed.** It shows where closures were more probable. It does not show the reason for a closure, or the intent of the county.
 
 ## What was delivered
 
-Analysis based on the outputs of the closure graphs and the basic analysis graphs.
+We delivered multiple tranches of results to LULAC in the months leading up to the election. The results were analysis based on the output of the closure and basic analysis graphs.
 
 ## To run it again
 
@@ -58,6 +63,9 @@ For these inputs, "Where it is" indicates the state of the script as of writing 
 | The precinct_distances and results outputs from the model runs | Production database, `equitable_polling_locations_prod` | Step 2 |
 | The config of the analysis | `R/result_analysis/Basic_analysis_configs/Tarrant_County_original_and_fair_2026.r`, in git | Step 2 |
 | The addresses of the locations | `datasets/polling/Tarrant_County_TX/Tarrant_County_TX_potential_locations.csv`, in git | Step 2 |
+| The config of the basic analysis | `R/result_analysis/Basic_analysis_configs/Tarrant_County_original_and_fair_capacity_2.r`, in git | Step 1 |
+| The model configs | `datasets/configs/Tarrant_County_TX_original_configs_capacity_2/` and `datasets/configs/Tarrant_County_TX_fair_capacity_2/`, in git for 2024, 2025 and the 215-location run | Step 1 |
+| The result CSVs | `datasets/results/Tarrant_County_TX_results/`, in git for 2024, 2025 and the 215-location run | Step 1 |
 
 The five model runs, by config. The label is the name in the plot titles and the file names.
 
