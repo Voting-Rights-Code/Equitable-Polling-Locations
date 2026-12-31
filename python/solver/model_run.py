@@ -213,9 +213,12 @@ class ModelRun():
         )
 
 
-    def write_results_db(self):
-        ''' Writes the model run results to the database configured in the environment specified in the config. '''
-        write_results_bigquery(
+    def write_results_db(self) -> bool:
+        '''
+        Writes the model run results to the database configured in the environment specified in the config.
+        Returns False if any upload failed.
+        '''
+        return write_results_bigquery(
             config=self._config,
             query=self._query,
             distance_data_set_id=self.run_setup.distance_data_set_id,

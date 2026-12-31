@@ -117,8 +117,8 @@ def run_config(
     log: bool=False,
     outtype: Literal['db', 'csv']=OUT_TYPE_DB,
     verbose=False,
-):
-    ''' run a config file '''
+) -> tuple[str, bool]:
+    ''' Run a config file. Returns the config as set/name, and False if an upload to the database failed. '''
 
     config_info = f'{config.db_id} {config.config_set}/{config.config_name}'
 
@@ -132,13 +132,16 @@ def run_config(
     config.data_source = DATA_SOURCE_DB
     model_run = ModelRun(config, log)
 
+    success = True
     if outtype == OUT_TYPE_DB:
-        model_run.write_results_db()
+        success = model_run.write_results_db()
     else:
         model_run.write_results_csv()
 
     if verbose:
         print(f'Finished config: {config_info}')
+
+    return (f'{config.config_set}/{config.config_name}', success)
 
 
 def main(args: argparse.Namespace):
@@ -172,6 +175,7 @@ def main(args: argparse.Namespace):
             sys.exit(1)
 
     total_files: int = len(configs)
+    failed_configs: list[str] = []
 
     if args.concurrent > 1:
         worker_func = partial(
@@ -184,11 +188,12 @@ def main(args: argparse.Namespace):
         # pylint: disable-next=line-too-long
         print(f'Running concurrent with a pool size of {args.concurrent} against {total_files} config file(s). Environment {environment}')
         with Pool(args.concurrent) as pool:
-            for _ in tqdm(
+            for config_info, success in tqdm(
                 pool.imap_unordered(worker_func, configs),
                 total=total_files,
             ):
-                pass
+                if not success:
+                    failed_configs.append(config_info)
     else:
         # Disable function timers messages unless verbosity 2 or higher is set
         if verbose:
@@ -198,9 +203,17 @@ def main(args: argparse.Namespace):
 
         for config_file in configs:
             print(f'Running config: {config_file.db_id} {config_file.config_set}/{config_file.config_name}')
-            run_config(config_file, True, outtype, verbose)
+            config_info, success = run_config(config_file, True, outtype, verbose)
+            if not success:
+                failed_configs.append(config_info)
             if verbose:
                 print('--------------------------------------------------------------------------------')
+
+    if failed_configs:
+        print(f'\nERROR: {len(failed_configs)} of {total_files} configs failed to write to the database:')
+        for failed_config in failed_configs:
+            print(f'  {failed_config}')
+        sys.exit(10)
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(

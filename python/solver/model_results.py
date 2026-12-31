@@ -205,8 +205,11 @@ def write_results_bigquery(
     demographic_res: pd.DataFrame,
     demographic_ede: pd.DataFrame,
     log: bool=False,
-):
-    '''Write result, demographic_prec, demographic_res and demographic_ede to BigQuery SQL tables'''
+) -> bool:
+    '''
+    Write result, demographic_prec, demographic_res and demographic_ede to BigQuery SQL tables.
+    Returns False if any upload failed.
+    '''
 
     environment = config.environment
 
@@ -286,6 +289,8 @@ def write_results_bigquery(
 
         if not success:
             print(f'\nERROR: results for config set {config_set}, config {config_name} failed to write to db.')
+
+        return success
 
 
 def _compute_kp_alpha(population: pd.Series, distance: pd.Series) -> float:
