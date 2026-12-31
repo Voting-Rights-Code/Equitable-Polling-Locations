@@ -1,6 +1,6 @@
 # Tarrant closure analysis
 
-Upon seeing Tarrant county closures, VRC asked whether Tarrant County, TX, closed polling locations in 2025 and 2026 at a higher rate where more Latine voters live. For each closed location, we measured how many Latine and White voters the location served before it closed. We then modelled the probability of closure from those numbers. We did the same for the 215 locations that the optimization model selects without race as an input. In all four cases, we found that Latine and less white neighborhoods were more likely to have polling locations closed. Analysis shown to multiple parties, including LULAC and Texas Civil Liberties Project. This is a pro bono investigation.
+Upon seeing Tarrant county closures, VRC asked whether Tarrant County, TX, closed polling locations in 2025 and 2026 at a higher rate where more Latine voters live. For each closed location, we measured how many Latine and White voters the location served before it closed. We then modelled the probability of closure from those numbers. We did the same for the 215 locations that the optimization model selects without race as an input. In all comparisons except the one against our model, we found that Latine and less white neighborhoods were more likely to have polling locations closed. Analysis was shown to multiple parties, including LULAC and Texas Civil Rights Project. This is a pro bono investigation.
 
 ## The question
 
@@ -51,12 +51,13 @@ Step 2 stops if the output folders of step 1 do not exist. It checks only that t
 
 ### Inputs
 
+For these inputs, "Where it is" indicates the state of the script as of writing this document. While certain output runs exist only in the database, the R configs live in git. The Polling location inputs exist both in git an the database.
+
 | Input | Where it is | Read by |
 |---|---|---|
-| The five model runs | Production database, `equitable_polling_locations_prod` | Step 2 |
+| The precinct_distances and results outputs from the model runs | Production database, `equitable_polling_locations_prod` | Step 2 |
 | The config of the analysis | `R/result_analysis/Basic_analysis_configs/Tarrant_County_original_and_fair_2026.r`, in git | Step 2 |
 | The addresses of the locations | `datasets/polling/Tarrant_County_TX/Tarrant_County_TX_potential_locations.csv`, in git | Step 2 |
-| The result CSVs | `datasets/results/Tarrant_County_TX_results/`, in git for 2024, 2025 and the 215-location run | Step 1 |
 
 The five model runs, by config. The label is the name in the plot titles and the file names.
 
@@ -67,8 +68,6 @@ The five model runs, by config. The label is the name in the plot titles and the
 | `Tarrant_County_TX_original_configs_capacity_2/Tarrant_County_TX_year_2026act` | `2026` |
 | `Tarrant_County_TX_original_configs_capacity_2/Tarrant_County_TX_year_2026prop` | `proposed` in the tables, `2026prop` in the file names |
 | `Tarrant_County_TX_fair_capacity_2/Tarrant_County_TX_precincts_open_215` | `optimal` |
-
-The two 2026 runs are only in the database.
 
 ### Outputs
 
