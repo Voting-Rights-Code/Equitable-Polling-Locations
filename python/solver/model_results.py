@@ -32,12 +32,13 @@ from .model_config import PollingModelConfig
 lock = threading.Lock()
 
 @timer
-def incorporate_result(dist_df: pd.DataFrame, model: pyo.ConcreteModel, log_distance: bool):
+def incorporate_result(dist_df: pd.DataFrame, model: pyo.ConcreteModel):
     '''Input: dist_df--the main data frame containing the data for model
               model -- the solved model
               model.matching -- pyo boolean variable for when a residence is matched to a precinct (res, prec):bool
     output: dataframe containing only the matched residences and precincts, without the
-            weighted_dist and kp_factor columns that only the solver uses'''
+            weighted_dist and kp_factor columns that only the solver uses. The distance column
+            keeps the scale of dist_df: in a log_distance run, it is the log of the distance'''
 
     #turn matched solution into df
     matching_list = [(key[0], key[1], model.matching[key].value) for key in model.matching]
@@ -58,8 +59,6 @@ def incorporate_result(dist_df: pd.DataFrame, model: pyo.ConcreteModel, log_dist
         raise ValueError('The model has some unmatched precincts')
     # Drop after the filter, on the matched rows only: the full frame can be several GB
     result_df = result_df.loc[result_df[RESULT_MATCHING] == 1].drop(columns=[DISTANCE_WEIGHTED_DIST, RESULT_KP_FACTOR])
-    if log_distance:
-        result_df[DISTANCE_DISTANCE] = math.e**result_df[DISTANCE_DISTANCE]
 
     return result_df
 

@@ -7,7 +7,7 @@ import os
 import pandas as pd
 import pytest
 
-from python.solver import model_data, model_factory, model_solver
+from python.solver import model_data, model_factory, model_run as model_run_module, model_solver
 from python.solver.model_run import ModelRun
 from python.solver.model_config import PollingModelConfig
 
@@ -81,6 +81,28 @@ def testing_config_exclude():
 @pytest.fixture(scope='session')
 def testing_config_penalty():
     return PollingModelConfig.load_config(TESTING_CONFIG_PENALTY)
+
+@pytest.fixture
+def testing_config_penalty_log(tmp_path, monkeypatch):
+    ''' The penalty config with log_distance on, and its log distance file built in tmp_path. '''
+    config = PollingModelConfig.load_config(TESTING_CONFIG_PENALTY)
+    config.log_distance = True
+    log_distances_path = str(tmp_path / 'testing_log_distances.csv')
+
+    model_data.build_distance_data(
+        'csv',
+        census_year=config.census_year,
+        location=config.location,
+        driving=config.driving,
+        log_distance=True,
+        potential_locations_path_override=TESTING_POTENTIAL_LOCATIONS_PATH,
+        output_path_override=log_distances_path,
+    )
+    # Both modules look up the cached file, which must not be written to the tracked datasets folder
+    for module in (model_data, model_run_module):
+        monkeypatch.setattr(module, 'build_distance_file_path', lambda *args: log_distances_path)
+
+    return config
 
 @pytest.fixture(scope='session')
 def testing_config_penalty_unused():
