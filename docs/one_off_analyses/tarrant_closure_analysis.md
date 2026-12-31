@@ -35,7 +35,6 @@ Graphs of each model comparing
 
 1. **One location name is changed by hand.** The 2025 data names one location "Volante of Grapevine". The 2024 and 2026 data name it "Dancing River By Volante Senior Living". The script changes the 2025 name to the later name. Without this change, the location counts as a closure after 2024. If another location changes its name in new data, it needs the same change.
 2. **The enacted 2026 list is one location short.** The county's list has 224 locations. Our data has 223. See the proposed-vs-enacted ticket (#354).
-3. **The regression does not show why a location closed.** It shows where closures were more probable. It does not show the reason for a closure, or the intent of the county.
 
 ## What was delivered
 
