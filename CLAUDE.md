@@ -27,6 +27,41 @@ This project is designed to be developed inside the `.devcontainer/`. Full first
 - **Name things, not numbers** — never a bare ID. Say what it is, then give the id: `the deliverable-folder ticket (#380)`. The same for commits, steps, and options.
 - **Text that leaves the session** — before you draft a ticket, PR description, review reply, close comment, or anything I will paste, invoke the `team-writing` skill. Never say that a thing is done before it is done.
 
+## Tickets, board, branches and PRs
+
+GitHub holds the state of all work. Read it from there each time. Do not keep a plan or a to-do list in a repo file or in a memory. The reasons for these rules are in the process ticket (#408).
+
+**Tickets**
+
+- **Work that is still to do** goes on an open ticket. A decision goes in a comment on the ticket that it changes, on the same day.
+- **Ticket bodies** — do not rewrite them. When the design changes, add a dated section at the end.
+- **New tickets** — propose the "blocked by" links, and a milestone if one fits. A person accepts them. Many tickets need no milestone, for example a general bug fix. A ticket gets the milestone of an epic only if its work ships on the epic branch.
+- **Merge tickets** — a merge between branches gets its own ticket when other work waits for it. Routine merges need no ticket.
+- **Closing** — do not close a ticket by hand when its code merges. The release PR from `dev` into `main` lists "Closes #N" for each finished ticket, and GitHub closes them. Close as "not planned" only when we will never do the work, and give the reason in one line.
+
+**Board columns**
+
+| Column | Meaning |
+|---|---|
+| Icebox | Projects that are further in the future, and parked work |
+| Backlog | Work to finish before `dev` merges into `main`. New tickets start here. |
+| This week | Work for this week, about 3 tickets for each person |
+| In Progress | Work that has started |
+| Pre-staged on feature branch | The code is on an epic branch |
+| Staged on dev | The code is on `dev` |
+| Done | The ticket is closed |
+
+- **Card moves** — the person who merges a PR moves the card of its ticket, or their Claude session does. Move it only when the PR says "Finishes #N". A PR that says "Part of #N" does not move the card.
+- **Epic into `dev`** — move the cards of its milestone that are in "Pre-staged on feature branch" to "Staged on dev". Leave its other cards where they are.
+- **Discuss label** — marks a ticket for the weekly meeting. The card stays in its column. Remove the label when the item is decided.
+
+**Branches and PRs**
+
+- **Draft PR first** — when you create a branch, open an empty draft PR immediately, before the work starts. GitHub needs one commit to open a PR, so make an empty one (`git commit --allow-empty`) and push it. You do not need to ask before this first push. The draft has a title and one line that names the ticket. Its base is the parent of the branch. Ask if the parent is not clear. Write the full description when the PR leaves draft.
+- **Merge commits only** — do not squash or rebase a PR to merge it.
+- **Merged branches** — GitHub deletes the branch of a merged PR. When you create an epic branch, add it to the ruleset "Protect dev and epic branches from deletion". After its last merge, remove it from the ruleset and delete it.
+- **Parked work** — keep its draft PR open, and move its ticket to Icebox.
+
 ## Commands
 
 **Detect your runtime first.** Behavior differs by environment:
@@ -111,7 +146,8 @@ datasets/     # Data by county: configs, polling locations, distances
 This is an open source project. Keep the repo authoritative:
 
 - **Finalized decisions** → `docs/development/decisions/` (ADR format: "Why we chose X over Y")
-- **Specs and plans** → add to the originating issue/ticket, not as separate issues
+- **Design specs** → add to the originating ticket, not as a separate ticket
+- **Follow-on work that waits on a PR** → a new ticket, "blocked by" the first ticket
 - **Do NOT commit** rough specs, exploratory plans, or in-progress design docs to the repo
 - Outside contributors treat anything in `main` as gospel — keep it clean
 
