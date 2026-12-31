@@ -22,6 +22,12 @@ GitHub issues and pull requests. Every ticket has a card on the project board. E
 4. Review replies: reply on the reviewer's thread. The reviewer resolves their own threads.
 5. Sentences: mostly under 20 words. Active voice, present tense, no contractions. No idioms and no emphasis phrases; when a sentence needs an idiom, remove the idiom and do not look for a synonym. Keep technical names exactly as they are in the code.
 6. Chat messages for the team and notes for the weekly meeting follow the same rules.
+7. PR description: the first line of the Purpose section names the ticket. Write "Finishes #N" or "Part of #N", and then the name of the ticket. Example: "Finishes #380 (the deliverable-folder ticket)."
+   1. "Finishes" means that no work remains on the ticket after this PR merges. The card of the ticket then moves.
+   2. "Part of" means that work remains. The card does not move.
+   3. The person who opens the PR decides. Ask them if it is not clear.
+   4. Use "Closes #N" only in a PR into `main`. GitHub closes the ticket when that PR merges.
+8. Follow-on work: work that can start only after a PR merges goes in a new ticket, "blocked by" the first ticket. Do not put it in a comment on the first ticket.
 
 ## 5. Lessons
 
