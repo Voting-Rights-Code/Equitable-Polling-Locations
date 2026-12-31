@@ -1,15 +1,17 @@
 # Precinct analysis
 
-Monongalia County, WV, asked how many voters live far from their polling location, and whether a better assignment would bring them closer. We measured the drive time from every census block to its polling location under the current precincts, and again under the model's optimal assignment. Before we could do that, we had to fix the places where the state's precinct map and the county's precinct list disagree. Delivered in July 2026.
+Monongalia County, WV, asked how many potential voters live far from their polling location, and whether a better assignment would bring them closer. We measured the drive time from every census block to its polling location under the current precincts, and again under the model's optimal assignment. Before we could do that, we had to fix the places where the state's precinct map and the county's precinct list disagree. Delivered to the county in July 2026.
+
+Under the current precincts, 5,280 of the 88,063 potential voters (6.0%) live more than 15 minutes from their polling location, and 2,022 (2.3%) live more than 20 minutes away. The model's assignment shortens the longest drive from 47 to 34 minutes, but it puts more potential voters over both limits: 6,071 (6.9%) and 3,766 (4.3%). The model also limits how many potential voters each location can serve. See [Choices and limits](#choices-and-limits).
 
 ## The question
 
-The county asked two questions in July 2026:
+In order to be informed ahead of future redistricting, the county wanted to know more about how far potential voters have to travel to the polls. It asked two questions in July 2026:
 
 1. Which census blocks are more than 15 or 20 minutes' drive from their assigned polling location, under the current precincts?
 2. Which blocks are that far under the model's optimal assignment?
 
-The comparison between the two answers shows how much of the long drive time comes from the way voters are assigned to polling locations, and how much would remain under the best assignment.
+The comparison between the two answers shows how the long drive times change when the model assigns potential voters to the polling locations.
 
 ## How we answer it
 
@@ -75,18 +77,19 @@ With every block assigned to a polling location, we flag the far blocks under bo
 
 ## Choices and limits
 
-1. **Largest-overlap assignment.** A block that a precinct boundary cuts through goes to one precinct only. Its voters may in fact be split between two precincts. The flagged layers from step 1 show where this matters.
+1. **Largest-overlap assignment.** A block that a precinct boundary cuts through goes to one precinct only. Its potential voters may in fact be split between two precincts. The flagged layers from step 1 show where this matters.
 2. **The county list is treated as correct.** Where the two sources disagree, the county's version wins, after review.
 3. **Fixed thresholds.** The thresholds of 15 and 20 minutes come from the contract with the county. The colour scale of the maps starts at 15 minutes.
 4. **Blocks with no population, under the model.** They get the location of their nearest neighbour. This affects only the outlines on the optimal maps, not any drive time or count. The current code draws these outlines differently from the maps that were delivered. A rerun therefore does not reproduce the delivered optimal maps exactly. See [ADR 0003](../development/decisions/0003-Solver-precinct-outlines-differ-from-what-was-delivered.md). It names the commit that made the delivered maps.
 5. **West Virginia only.** The scripts read the column names of the West Virginia precinct map. Another state's map may need changes.
+6. **A capacity limit, under the model.** Each polling location can serve at most 1.2 times the average number of potential voters, which is about 4,400. Under the current precincts, the busiest location serves 8,959. To stay within the limit, the model can send potential voters to a location that is farther away. This is a likely reason why more of them are over 15 and 20 minutes under the model. This analysis does not test that.
 
 ## What was delivered
 
 | Deliverable | What it shows | Question it answers |
 |---|---|---|
 | Distance analysis | 8 heat maps of drive time: current and optimal assignment, 15 and 20 minutes, by block and by population. 4 tables of flagged blocks. 2 graphs of population density against drive time. | Questions 1 and 2 |
-| Flagged precincts | 4 map layers of uncertain block assignments and odd precincts, from step 1 | The review in steps 1 to 3 |
+| Flagged precincts | 3 map layers of uncertain block assignments and odd precincts, from step 1. A later version has a fourth layer. | The review in steps 1 to 3 |
 | Long drive routes | The driving route for each populated block that is more than 30 minutes from its polling location | Where the longest drives go |
 
 The files are in the bucket `equitable-polling-analysis`, under `precinct-distance-analyses/Monongalia_County_WV_precinct_analysis/`:
@@ -95,11 +98,13 @@ The files are in the bucket `equitable-polling-analysis`, under `precinct-distan
 |---|---|
 | `distance_analysis/20260716-224324/` | First delivery of the distance analysis |
 | `distance_analysis/20260727-012326/` | Second delivery. The maps have the changes that the county asked for, and the long drive routes are added. The numbers are the same as in the first delivery. |
-| `distance_analysis/20260731-054510/` | Corrected after the second delivery, and not sent to the county. Under the model's assignment, 634 blocks with no population have a different polling location. Nothing changes for a block with population. |
+| `distance_analysis/20260731-054510/` | Corrected after the second delivery, and not sent to the county. Under the model's assignment, 634 blocks with no population have a different polling location than in the second delivery. Nothing changes for a block with population. |
 | `flagged_precincts/20260716-224324/` | The flagged precincts, as delivered. This version has 3 of the 4 layers. |
 | `flagged_precincts/20260731-054510/` | A later version, not sent to the county. It adds a fourth (empty) layer, `flagged_unassigned_populated_blocks.gpkg` as a check. |
 
 We uploaded these files by hand on 2026-12-26. Each folder name is the time, in UTC, of the git commit that the files come from. The manifest in each folder was written by hand, and names that commit.
+
+In the two deliveries, the names of the population maps contain `total_population`, for example `15_min_total_population_distance_heat_map.png`. The current code writes `population` instead.
 
 ### Single deliveries
 
@@ -126,7 +131,7 @@ This order is also in the "Standard work flow" comment at the top of `Monongalia
 | 5 | `Rscript R/result_analysis/WV_state_file_corrections/Monongalia_reconciliation.r` | Builds the crosswalk from the decisions. |
 | 6 | Commit the mismatch file and `precinct_polling_location_crosswalk.csv`. | |
 | 7 | `Rscript R/result_analysis/scripts/extract_precincts.r Monongalia_County_WV.r` | Applies the decisions, measures and maps the drive times, and uploads. If it stops on new disagreements, see [A second round of review](#a-second-round-of-review). |
-| 8 | `python -m python.scripts.delivery_scripts.fetch_long_drive_time_routes`, with the West Virginia routing server running | Fetches the long drive routes. |
+| 8 | `python -m python.scripts.delivery_scripts.fetch_long_drive_time_routes`, with the West Virginia routing server running | Fetches the long drive routes. Run step 7 first, in the same checkout: this step reads its file `distance_flagged_blocks_20_min.csv`, which is not in git. |
 
 If the run in step 3 finds no disagreements, it does not stop. It goes on to measure, map and upload, as if step 7 were run. Skip steps 4 to 7, and go to step 8.
 
