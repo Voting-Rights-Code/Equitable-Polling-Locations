@@ -25,6 +25,8 @@ A one-off analysis that builds on `Basic_analysis.r`, such as the Tarrant closur
 
 Copy these sections into a new file, `docs/one_off_analyses/<analysis_name>.md`. Keep the order. Write "None." in a section that has nothing to say.
 
+**Write for the person who will check this analysis or run it again.** They are familiar with the repo and with how the tool works. They might not have worked on this analysis. Tell them what the code does, what goes in, what comes out, and which choices change the results. Leave out explanations meant for a client or the public.
+
 A guide is about the analysis first: why it was done and what it does. Only the last section is about how to run it. Make each section as long as the work needs. A small analysis can have one paragraph per section. [precinct_analysis.md](precinct_analysis.md) is an example of a large one.
 
 ```markdown
@@ -50,7 +52,7 @@ A guide is about the analysis first: why it was done and what it does. Only the 
 
 ## What was delivered
 
-<What was delivered or shown, to whom, and what each part shows, including any single deliveries.>
+<What the code produces when it is run, what each output shows, and who received results.>
 
 ## To run it again
 
