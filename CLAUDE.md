@@ -57,7 +57,7 @@ GitHub holds the state of all work. Read it from there each time. Do not keep a 
 
 **Branches and PRs**
 
-- **Draft PR first** — when you create a branch, open an empty draft PR immediately, before the work starts. GitHub needs one commit to open a PR, so make an empty one (`git commit --allow-empty`) and push it. You do not need to ask before this first push. The draft has a title and one line that names the ticket. Its base is the parent of the branch. Ask if the parent is not clear. Write the full description when the PR leaves draft.
+- **Draft PR first** — when you create a branch, open an empty draft PR immediately, before the work starts. GitHub needs one commit to open a PR, so make an empty one (`git commit --allow-empty`) and push it. You do not need to ask before this first push. The draft has a title and one line that names the ticket. Its base is the parent of the branch. Ask if the parent is not clear. Check that the description is complete when the PR leaves draft.
 - **Merge commits only** — do not squash or rebase a PR to merge it.
 - **Merged branches** — GitHub deletes the branch of a merged PR. When you create an epic branch, add it to the ruleset "Protect dev and epic branches from deletion". After its last merge, remove it from the ruleset and delete it.
 - **Parked work** — keep its draft PR open, and move its ticket to Icebox.
