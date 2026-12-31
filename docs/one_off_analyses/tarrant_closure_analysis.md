@@ -51,7 +51,7 @@ Step 2 stops if the output folders of step 1 do not exist. It checks only that t
 
 ### Inputs
 
-For these inputs, "Where it is" indicates the state of the script as of writing this document. While certain output runs exist only in the database, the R configs live in git. The Polling location inputs exist both in git an the database.
+For these inputs, "Where it is" indicates the state of the script as of writing this document. While certain output runs exist only in the database, the R configs live in git. The Polling location inputs exist both in git and the database.
 
 | Input | Where it is | Read by |
 |---|---|---|
