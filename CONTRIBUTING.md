@@ -331,7 +331,7 @@ ps -ef | grep Rscript | grep -v grep
 ```
 
 - **Running:** wait for it to finish. The install writes its log to `/tmp/r-install.log`; `tail -f` it, or rerun the smoke test periodically.
-- **Not running:** the install failed. It leaves a marker at `~/.r-install-failed` and the log at `/tmp/r-install.log`. Retry it manually:
+- **Not running:** the install failed. It leaves a marker at `~/.r-install-failed` and the log at `/tmp/r-install.log`. Each new terminal repeats the warning until an install succeeds. A terminal without the warning does not prove that R works, so run the smoke test. Retry the install manually:
     ```bash
     bash .devcontainer/run_r_install.sh
     ```
