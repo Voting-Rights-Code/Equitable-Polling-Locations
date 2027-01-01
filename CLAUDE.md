@@ -51,8 +51,8 @@ GitHub holds the state of all work. Read it from there each time. Do not keep a 
 | Staged on dev | The code is on `dev` |
 | Done | The ticket is closed |
 
-- **Card moves** — the person who merges a PR moves the card of its ticket, or their Claude session does. Move it only when the PR says "Finishes #N". A PR that says "Part of #N" does not move the card.
-- **Epic into `dev`** — move the cards of its milestone that are in "Pre-staged on feature branch" to "Staged on dev". Leave its other cards where they are.
+- **Card moves** — the person who merges a PR moves the card of each ticket that the PR lists as "Finishes #N", or their Claude session does. A PR that says "Part of #N" does not move the card.
+- **Epic into `dev`** — before the merge, make sure that the PR lists every ticket that is finished on the branch, as "Finishes #N". Confirm the list with a person.
 - **Discuss label** — marks a ticket for the weekly meeting. The card stays in its column. Remove the label when the item is decided.
 
 **Branches and PRs**
