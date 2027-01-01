@@ -4,6 +4,8 @@
 
 Accepted
 
+Later change: #307 replaced the alias with a `distance` column.
+
 ## Context
 
 Epic #227 adds `driving_time` as an alternate travel metric alongside `haversine` and `driving_distance`. Phases 1–2 made it work on the CSV path: Open Route Service emits both distance and duration, and the solver selects the configured metric by aliasing `duration_s` into the working `distance_m` column based on a `metric` config field. Phase 3 (#230) extends this to the BigQuery/DB path.

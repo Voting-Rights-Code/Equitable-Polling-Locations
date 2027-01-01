@@ -59,7 +59,7 @@ get_density_data <- function(result_dt){
 		#drop geometry
 		result_area <-result[, geometry :=NULL]
 		setnames(result_area, c('AREA20'), c('area'))
-		regression_data <-	result_area[ , `:=`(pop_density_km = 1e6 *population/(area), pct_white= 100 * white/population, pct_black = 100 *black/population)][, density_pctile := rank(pop_density_km)/length(pop_density_km)][ , fuzzy_dist :=distance_m][fuzzy_dist <100, fuzzy_dist := 100]
+		regression_data <-	result_area[ , `:=`(pop_density_km = 1e6 *population/(area), pct_white= 100 * white/population, pct_black = 100 *black/population)][, density_pctile := rank(pop_density_km)/length(pop_density_km)][ , fuzzy_dist :=distance][fuzzy_dist <100, fuzzy_dist := 100]
 		return(regression_data)
 	}	
 
@@ -169,7 +169,7 @@ plot_predicted_distances<- function(regression_data, model){
 
 plot_distance_by_density_black <- function(data, this_descriptor){
 	ggplot(data[descriptor == this_descriptor, ], aes(x= pct_black, y = density_pctile)) +
-	geom_point(aes(color = distance_m, size = population)) +
+	geom_point(aes(color = distance, size = population)) +
 	scale_color_viridis_c(limits = c(color_bounds[[1]], color_bounds[[2]]), name = "Distance to poll (m)") + xlim(c(0, 100)) + ylim(c(0,1)) + ggtitle('Distance to poll by Pct Black and Population Density Percentile')
 
 	graph_file_path = paste0(this_descriptor, '_dist_by_density_black.png')
@@ -181,9 +181,9 @@ plot_distance_by_density_black_3d <- function(data, this_descriptor){
 	plot_ly(data[descriptor == this_descriptor, ],
 				x= ~pct_black,
 				y = ~density_pctile,
-				z = ~distance_m,
+				z = ~distance,
 				size = ~I(population*.3),
-				text = ~paste('Distance (m) :', distance_m,
+				text = ~paste('Distance (m) :', distance,
 							'<br>Percent Black :', pct_black,
 							'<br>Population Density / km^2 :', pop_density_km,
 							'<br>Population Density Percentile :', density_pctile, '<br>Population :', population),

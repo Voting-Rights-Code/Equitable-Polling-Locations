@@ -3,13 +3,20 @@ and checks that the resulta are consistent. As such, this is a point check only,
 
 # pylint: disable=redefined-outer-name
 
+import dataclasses
 import logging
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
+import pytest
 import os
 
-from python.solver import model_factory
+from python.solver import model_factory, model_results
+from python.solver.constants import (
+    DISTANCE_DISTANCE_TYPE, DISTANCE_TYPE_HAVERSINE_DISTANCE, DISTANCE_WEIGHTED_DIST, RESULT_KP_FACTOR,
+)
+from python.solver.model_results import compute_kp_score
 from python.solver.model_run import ModelRun
 from python.tests.constants import TEST_KP_FACTOR, TESTING_RESULTS_DIR
 
@@ -53,6 +60,13 @@ def test_kp_factor(alpha_min, clean_distances_df, testing_config_base):
     compare = compare.sort_values(by=['id_orig', 'id_dest'])
 
     assert compare.kp_factor_x.equals(compare.kp_factor_y)
+
+
+def test_compute_kp_score_with_beta_zero_is_the_mean_distance(clean_distances_df):
+    '''With beta 0, the score is the mean distance, weighted by population.'''
+    expected_mean = np.average(clean_distances_df['distance'], weights=clean_distances_df['population'])
+
+    assert compute_kp_score(clean_distances_df, 0) == pytest.approx(expected_mean)
 
 
 # #test model constraints
@@ -108,6 +122,14 @@ def test_capacity(polling_model, clean_distances_df, total_population, testing_c
     assert all(dest_pop_df.population <=(testing_config_base.capacity*total_population/testing_config_base.precincts_open))
 
 
+def test_result_df_has_no_weighted_dist_or_kp_factor(testing_config_base):
+    '''The results drop weighted_dist and kp_factor, which only the solver uses.'''
+    model_run = ModelRun(testing_config_base)
+
+    assert DISTANCE_WEIGHTED_DIST not in model_run.result_df.columns
+    assert RESULT_KP_FACTOR not in model_run.result_df.columns
+
+
 def test_result_df(testing_config_base):
     # test that the result_df is correct
     model_run = ModelRun(testing_config_base)
@@ -117,14 +139,6 @@ def test_result_df(testing_config_base):
     file_result_data = pd.read_csv(os.path.join(TESTING_RESULTS_DIR, file_name), index_col = 0)
     #convert ints to str for consistency
     file_result_data['id_orig'] = file_result_data['id_orig'].astype(str)
-    #round to rid floating point errors
-    test_result_data['weighted_dist'] = test_result_data['weighted_dist'].round(9)
-    file_result_data['weighted_dist'] = file_result_data['weighted_dist'].round(9)
-    # kp_factor goes through libm pow, which is not bit-identical across CPU
-    # architectures (aarch64 vs x86_64 glibc differ by 1-2 ULPs). Round like
-    # the other float columns so the baseline is portable across platforms.
-    test_result_data['kp_factor'] = test_result_data['kp_factor'].round(9)
-    file_result_data['kp_factor'] = file_result_data['kp_factor'].round(9)
 
     pd.testing.assert_frame_equal(left=test_result_data, right=file_result_data, check_exact=True)
 
@@ -178,6 +192,34 @@ def test_ede_df(testing_config_base):
     file_edes_data['avg_dist'] = file_edes_data['avg_dist'].round(9)
 
     pd.testing.assert_frame_equal(left=test_edes_data, right=file_edes_data, check_exact=True)
+
+
+def test_ede_df_has_distance_type_with_beta_zero(testing_config_base):
+    '''With beta 0, edes still says what avg_dist measures.'''
+    config_beta_zero = dataclasses.replace(testing_config_base, beta=0)
+    demographic_ede = ModelRun(config_beta_zero).demographic_ede
+
+    assert DISTANCE_DISTANCE_TYPE in demographic_ede.columns
+    assert (demographic_ede[DISTANCE_DISTANCE_TYPE] == DISTANCE_TYPE_HAVERSINE_DISTANCE).all()
+
+
+@pytest.mark.parametrize('failed_import', [None, 'import_edes', 'import_residence_distances'])
+def test_write_results_db_returns_whether_every_upload_worked(testing_config_base, monkeypatch, failed_import):
+    '''One failed table makes the whole upload a failure, in the return value and in model_runs.'''
+    for import_name in ('import_edes', 'import_results', 'import_precinct_distances', 'import_residence_distances'):
+        import_result = SimpleNamespace(success=import_name != failed_import)
+        monkeypatch.setattr(
+            model_results.imports, import_name, lambda *unused_args, result=import_result, **unused_kwargs: result,
+        )
+    model_run_row = SimpleNamespace(id='test_run', success=None)
+    fake_query = SimpleNamespace(create_model_run=lambda **unused_kwargs: model_run_row, commit=lambda: None)
+    monkeypatch.setattr(ModelRun, '_query', fake_query)
+    config = dataclasses.replace(testing_config_base, db_id='test_config')
+
+    success = ModelRun(config).write_results_db(username='test_user', commit_hash='a' * 40)
+
+    assert success is (failed_import is None)
+    assert model_run_row.success is success
 
 
 def test_fixed_capacity(

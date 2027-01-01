@@ -114,9 +114,9 @@ def test_local_run_uses_only_the_map_of_its_config(
     finished_file = polling_dir / f'testing_driving_distances_2020{date_suffix}.csv'
     assert list(polling_dir.glob('testing_driving*')) == [finished_file]
     assert str(finished_file) in capsys.readouterr().out
-    merged = distance_df.merge(raw_df, on=['id_orig', 'id_dest'], suffixes=('_run', '_raw'))
+    merged = distance_df.merge(raw_df, on=['id_orig', 'id_dest'])
     assert len(merged) > 0
-    added = merged['distance_m_run'] - merged['distance_m_raw']
+    added = merged['distance'] - merged['distance_m']
     assert added.tolist() == pytest.approx([added_meters] * len(merged), abs=0.01)
 
 

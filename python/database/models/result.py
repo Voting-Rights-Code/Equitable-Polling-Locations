@@ -22,7 +22,7 @@ class Result(ModelBase):
     model_run_id: str = Column(String(36), nullable=False)
     id_orig: str = Column(String(256))
     id_dest: str = Column(String(256))
-    distance_m: float = Column(Float)
+    distance: float = Column(Float)
     haversine_m: float = Column(Float)
     county: float = Column(String(256))
     address: str = Column(String(256))
@@ -46,7 +46,7 @@ class Result(ModelBase):
     kp_factor: float = Column(Float)
     new_location: int = Column(Integer)
     matching: int = Column(Integer)
-    source: str = Column(String(256))
+    distance_type: str = Column(String(256))
 
     def __repr__(self):
         # pylint: disable-next=line-too-long

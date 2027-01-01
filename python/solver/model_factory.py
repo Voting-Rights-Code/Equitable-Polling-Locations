@@ -19,7 +19,7 @@ import pyomo.environ as pyo
 from python.utils import timer
 
 from .constants import (
-  DISTANCE_ID_ORIG, DISTANCE_ID_DEST, DISTANCE_TOTAL_POPULATION, DISTANCE_DISTANCE_M,
+  DISTANCE_ID_ORIG, DISTANCE_ID_DEST, DISTANCE_TOTAL_POPULATION, DISTANCE_DISTANCE,
   DISTANCE_WEIGHTED_DIST, DISTANCE_DEST_TYPE_POLLING, DISTANCE_LOCATION_TYPE, DISTANCE_DEST_TYPE, PD_MEAN,
   PD_MIN, RESULT_KP_FACTOR, PD_MAX, RESULT_NEW_LOCATION, PD_UNIQUE,
 )
@@ -273,13 +273,13 @@ def build_capacity_rule(
 
 
 def compute_kp_factor(config: PollingModelConfig, alpha: float, dist_df):
-    return math.e**(-config.beta * alpha * dist_df[DISTANCE_DISTANCE_M])
+    return math.e**(-config.beta * alpha * dist_df[DISTANCE_DISTANCE])
 
 
 def get_max_min_dist(distance_df: pd.DataFrame):
     ''' Determines the maximum of the minimum distances '''
-    min_dist = distance_df[[DISTANCE_ID_ORIG, DISTANCE_DISTANCE_M]].groupby(DISTANCE_ID_ORIG).agg(PD_MIN)
-    max_min_dist = min_dist.distance_m.max()
+    min_dist = distance_df[[DISTANCE_ID_ORIG, DISTANCE_DISTANCE]].groupby(DISTANCE_ID_ORIG).agg(PD_MIN)
+    max_min_dist = min_dist[DISTANCE_DISTANCE].max()
     max_min_dist = math.ceil(max_min_dist)
 
     return max_min_dist
@@ -354,7 +354,7 @@ def polling_model_factory(
 
     model.distance = pyo.Param(
         model.pairs, initialize=distance_df[
-            [DISTANCE_ID_ORIG, DISTANCE_ID_DEST, DISTANCE_DISTANCE_M]
+            [DISTANCE_ID_ORIG, DISTANCE_ID_DEST, DISTANCE_DISTANCE]
         ].set_index([DISTANCE_ID_ORIG, DISTANCE_ID_DEST]),
     )
     #population weighted distances

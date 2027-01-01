@@ -99,7 +99,7 @@ results_with_area_geom<- function(location, result_df){
 demographically_weighted_distances <- function(result_df){
 	#takes a result df and calculates the weighted distance for each demographic group
 	#in block
-	weighted_df <- result_df[,lapply(.SD, function(x)distance_m*x), by = c('id_orig', 'config_name', 'config_set', 'descriptor', 'metric'), .SDcols = DEMO_COLS]
+	weighted_df <- result_df[,lapply(.SD, function(x)distance*x), by = c('id_orig', 'config_name', 'config_set', 'descriptor', 'metric'), .SDcols = DEMO_COLS]
 
 	return(weighted_df)
 }

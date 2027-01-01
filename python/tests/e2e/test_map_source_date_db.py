@@ -197,15 +197,13 @@ class TestMapSourceDateDb:
 
         assert run.success, 'The results were not all written to the database.'
         results = pd.DataFrame(
-            session.query(models.Result.id_orig, models.Result.id_dest, models.Result.distance_m)
+            session.query(models.Result.id_orig, models.Result.id_dest, models.Result.distance)
             .filter(models.Result.model_run_id == run.id).all()
         )
         committed = pd.read_csv(TESTING_DRIVING_DISTANCES_PATH, dtype={'id_orig': str, 'id_dest': str})
-        compared = results.merge(committed, on=['id_orig', 'id_dest'], suffixes=('_run', '_committed'))
+        compared = results.merge(committed, on=['id_orig', 'id_dest'])
         assert len(compared) == len(results) > 0
-        assert compared['distance_m_run'].tolist() == pytest.approx(
-            (compared['distance_m_committed'] * factor).tolist(),
-        )
+        assert compared['distance'].tolist() == pytest.approx((compared['distance_m'] * factor).tolist())
 
     def test_run_stops_when_its_map_does_not_exist(self, two_map_location):
         """A config that names a map with no distances stops the run, and the maps that exist are listed.
