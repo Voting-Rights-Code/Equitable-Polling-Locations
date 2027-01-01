@@ -5,13 +5,14 @@ and checks that the resulta are consistent. As such, this is a point check only,
 
 import dataclasses
 import logging
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
 import pytest
 import os
 
-from python.solver import model_factory
+from python.solver import model_factory, model_results
 from python.solver.constants import (
     DISTANCE_DISTANCE_TYPE, DISTANCE_TYPE_HAVERSINE_DISTANCE, DISTANCE_WEIGHTED_DIST, RESULT_KP_FACTOR,
 )
@@ -200,6 +201,25 @@ def test_ede_df_has_distance_type_with_beta_zero(testing_config_base):
 
     assert DISTANCE_DISTANCE_TYPE in demographic_ede.columns
     assert (demographic_ede[DISTANCE_DISTANCE_TYPE] == DISTANCE_TYPE_HAVERSINE_DISTANCE).all()
+
+
+@pytest.mark.parametrize('failed_import', [None, 'import_edes', 'import_residence_distances'])
+def test_write_results_db_returns_whether_every_upload_worked(testing_config_base, monkeypatch, failed_import):
+    '''One failed table makes the whole upload a failure, in the return value and in model_runs.'''
+    for import_name in ('import_edes', 'import_results', 'import_precinct_distances', 'import_residence_distances'):
+        import_result = SimpleNamespace(success=import_name != failed_import)
+        monkeypatch.setattr(
+            model_results.imports, import_name, lambda *unused_args, result=import_result, **unused_kwargs: result,
+        )
+    model_run_row = SimpleNamespace(id='test_run', success=None)
+    fake_query = SimpleNamespace(create_model_run=lambda **unused_kwargs: model_run_row, commit=lambda: None)
+    monkeypatch.setattr(ModelRun, '_query', fake_query)
+    config = dataclasses.replace(testing_config_base, db_id='test_config')
+
+    success = ModelRun(config).write_results_db()
+
+    assert success is (failed_import is None)
+    assert model_run_row.success is success
 
 
 def test_fixed_capacity(

@@ -20,6 +20,7 @@ import sys
 
 from tqdm import tqdm
 
+from python.database.imports import find_run_table_problems
 from python.database.query import Query
 from python.solver.model_config import PollingModelConfig
 from python.solver.model_run import ModelRun, OUT_TYPE_CSV, OUT_TYPE_DB
@@ -116,8 +117,8 @@ def run_config(
     log: bool=False,
     outtype: Literal['db', 'csv']=OUT_TYPE_DB,
     verbose=False,
-):
-    ''' run a config file '''
+) -> tuple[str, bool]:
+    ''' Run a config file. Returns the config as set/name, and False if an upload to the database failed. '''
 
     config_info = f'{config.db_id} {config.config_set}/{config.config_name}'
 
@@ -131,13 +132,16 @@ def run_config(
     config.data_source = DATA_SOURCE_DB
     model_run = ModelRun(config, log)
 
+    success = True
     if outtype == OUT_TYPE_DB:
-        model_run.write_results_db()
+        success = model_run.write_results_db()
     else:
         model_run.write_results_csv()
 
     if verbose:
         print(f'Finished config: {config_info}')
+
+    return (f'{config.config_set}/{config.config_name}', success)
 
 
 def main(args: argparse.Namespace):
@@ -160,7 +164,18 @@ def main(args: argparse.Namespace):
     if not valid:
         sys.exit(1)
 
+    # The upload comes after the solve, so a table that does not match would lose the results.
+    if outtype == OUT_TYPE_DB:
+        table_problems = find_run_table_problems(environment)
+        if table_problems:
+            print(f'No model was run. The tables in {environment} do not match the code:')
+            for table_problem in table_problems:
+                print(f'  {table_problem}')
+            print('See docs/database.md, section "Tables that do not match the code stop the run".')
+            sys.exit(1)
+
     total_files: int = len(configs)
+    failed_configs: list[str] = []
 
     if args.concurrent > 1:
         worker_func = partial(
@@ -173,11 +188,12 @@ def main(args: argparse.Namespace):
         # pylint: disable-next=line-too-long
         print(f'Running concurrent with a pool size of {args.concurrent} against {total_files} config file(s). Environment {environment}')
         with Pool(args.concurrent) as pool:
-            for _ in tqdm(
+            for config_info, success in tqdm(
                 pool.imap_unordered(worker_func, configs),
                 total=total_files,
             ):
-                pass
+                if not success:
+                    failed_configs.append(config_info)
     else:
         # Disable function timers messages unless verbosity 2 or higher is set
         if verbose:
@@ -187,9 +203,17 @@ def main(args: argparse.Namespace):
 
         for config_file in configs:
             print(f'Running config: {config_file.db_id} {config_file.config_set}/{config_file.config_name}')
-            run_config(config_file, True, outtype, verbose)
+            config_info, success = run_config(config_file, True, outtype, verbose)
+            if not success:
+                failed_configs.append(config_info)
             if verbose:
                 print('--------------------------------------------------------------------------------')
+
+    if failed_configs:
+        print(f'\nERROR: {len(failed_configs)} of {total_files} configs failed to write to the database:')
+        for failed_config in failed_configs:
+            print(f'  {failed_config}')
+        sys.exit(10)
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(

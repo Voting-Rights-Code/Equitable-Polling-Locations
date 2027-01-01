@@ -56,6 +56,10 @@ Example:
 python run.py model_run_db_cli -vv Contained_in_Madison_City_of_WI_potential_configs_driving/Contained_in_Madison_City_of_WI_config_driving_change_1
 ```
 
+### Tables that do not match the code stop the run
+
+Before the first model runs, `model_run_db_cli` compares the tables that it writes to with the models in `python/database/models/`. If an upload would fail, it lists each problem and stops. The usual cause is that the dataset and your branch do not have the same migrations. Check that `-e` names the right environment. For your own scratch dataset, run `$ alembic upgrade head`. Do not migrate `equitable_polling_locations_prod` or a shared dataset for this. To run without the upload, use `-o csv`.
+
 # Database Imports
 
 ## Dataset Import Tools
