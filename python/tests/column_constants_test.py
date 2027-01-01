@@ -47,7 +47,7 @@ def test_find_attribute_reads(source, expected):
     assert find_attribute_reads(source) == expected
 
 
-@pytest.mark.parametrize('folder', ['scripts', 'solver', 'utils'])
+@pytest.mark.parametrize('folder', ['scripts', 'solver', 'tests', 'utils'])
 def test_columns_are_read_with_constants(folder):
     ''' No file in the folder reads a column as an attribute. '''
     paths = sorted(glob.glob(os.path.join(PYTHON_DIR, folder, '**', '*.py'), recursive=True))
