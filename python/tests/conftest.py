@@ -8,6 +8,9 @@ import pandas as pd
 import pytest
 
 from python.solver import model_data, model_factory, model_run as model_run_module, model_solver
+from python.solver.constants import (
+    DISTANCE_DEST_TYPE, DISTANCE_ID_DEST, DISTANCE_ID_ORIG, DISTANCE_TOTAL_POPULATION,
+)
 from python.solver.model_run import ModelRun
 from python.solver.model_config import PollingModelConfig
 
@@ -223,8 +226,8 @@ def open_precincts(polling_model):
 
 @pytest.fixture(scope='module')
 def total_population(clean_distances_df):
-    yield clean_distances_df.groupby('id_orig')['population'].agg('unique').str[0].sum()
+    yield clean_distances_df.groupby(DISTANCE_ID_ORIG)[DISTANCE_TOTAL_POPULATION].agg('unique').str[0].sum()
 
 @pytest.fixture(scope='module')
 def potential_precincts(clean_distances_df):
-    yield set(clean_distances_df[clean_distances_df.dest_type == 'potential'].id_dest)
+    yield set(clean_distances_df[clean_distances_df[DISTANCE_DEST_TYPE] == 'potential'][DISTANCE_ID_DEST])

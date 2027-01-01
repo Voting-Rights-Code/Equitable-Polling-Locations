@@ -9,6 +9,7 @@ import pytest
 from python.solver.model_run import ModelRun
 from python.solver import model_solver
 from python.solver import model_penalties
+from python.solver.constants import DISTANCE_DISTANCE, DISTANCE_ID_DEST, DISTANCE_ID_ORIG
 from python.solver.model_penalties import PenalizeModel
 from python.solver.model_results import incorporate_result
 
@@ -125,10 +126,11 @@ def test_penalized_log_run(testing_config_penalty_log):
     # The score of the final sites without the penalty is between the best score and the penalized score
     assert penalize_model.kp1 <= penalize_model.optimal_kp <= penalize_model.kp_pen
 
-    source_df = model_run.run_setup.dist_df[['id_orig', 'id_dest', 'distance']]
-    compare_df = result_df.merge(source_df, on=['id_orig', 'id_dest'], suffixes=('', '_log'))
+    source_df = model_run.run_setup.dist_df[[DISTANCE_ID_ORIG, DISTANCE_ID_DEST, DISTANCE_DISTANCE]]
+    compare_df = result_df.merge(source_df, on=[DISTANCE_ID_ORIG, DISTANCE_ID_DEST], suffixes=('', '_log'))
     assert len(compare_df) == len(result_df)
-    assert compare_df['distance'].tolist() == pytest.approx(np.exp(compare_df['distance_log']).tolist())
+    log_distances = compare_df[f'{DISTANCE_DISTANCE}_log']
+    assert compare_df[DISTANCE_DISTANCE].tolist() == pytest.approx(np.exp(log_distances).tolist())
 
 
 def test_no_penalized_sites_skips_penalty_code(testing_config_keep):

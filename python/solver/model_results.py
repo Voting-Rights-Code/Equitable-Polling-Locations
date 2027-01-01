@@ -155,7 +155,7 @@ def demographic_summary(demographic_df: pd.DataFrame, result_df: pd.DataFrame, b
             [RESULT_DEMOGRAPHIC, RESULT_DEMO_RES_OBJ_SUMMAND, RESULT_DEMO_POP]
         ].groupby(RESULT_DEMOGRAPHIC).agg(PD_SUM)
         demographic_ede[RESULT_AVG_KP_WEIGHT] = (
-            demographic_ede.demo_res_obj_summand / demographic_ede.demo_pop
+            demographic_ede[RESULT_DEMO_RES_OBJ_SUMMAND] / demographic_ede[RESULT_DEMO_POP]
         )
         demographic_ede[RESULT_Y_EDE] = (-1 / (beta * alpha)) * np.log(demographic_ede[RESULT_AVG_KP_WEIGHT])
 
