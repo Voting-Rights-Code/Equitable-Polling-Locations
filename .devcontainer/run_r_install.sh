@@ -8,10 +8,11 @@
 # half-built while postCreate reported success. This wrapper:
 #
 #   - writes a full log to /tmp/r-install.log (for diagnosing the next failure)
-#   - on failure, drops a marker file in $HOME and prints a loud banner to
-#     stderr so the first terminal a contributor opens makes the breakage
-#     obvious
-#   - on success, removes any prior marker so state matches reality
+#   - on failure, writes a loud banner into the marker file
+#     ~/.r-install-failed, prints it to stderr, and adds one line to ~/.bashrc.
+#     That line shows the banner in each new terminal while the marker exists
+#   - on success, removes the marker, so that new terminals show nothing. The
+#     line in ~/.bashrc stays; without a marker it does nothing
 #   - always exits 0 so a broken R library does not block the container from
 #     coming up (the same non-blocking intent as the original `|| echo`)
 #
@@ -21,6 +22,14 @@ set -u
 
 LOG=/tmp/r-install.log
 MARKER="${HOME}/.r-install-failed"
+BASHRC="${HOME}/.bashrc"
+# A full path, so that the retry command in the banner works from any folder.
+SCRIPT="$(realpath "${BASH_SOURCE[0]}")"
+# Each new terminal runs this line from the end of ~/.bashrc. Keep the `if` form:
+# without a marker, `[[ ... ]] && printf ...` ends with status 1. The terminal
+# then starts with an error status, and a `set -e` shell that reads ~/.bashrc
+# again stops.
+BASHRC_LINE='if [[ $- == *i* && -t 2 && -f ~/.r-install-failed ]]; then printf "%s\n" "$(< ~/.r-install-failed)" >&2; fi  # added by run_r_install.sh'
 
 if (
     sudo Rscript -e 'install.packages("renv", repos = "https://cloud.r-project.org")' \
@@ -36,24 +45,29 @@ if [ "$status" -eq 0 ]; then
     exit 0
 fi
 
-date -Iseconds > "$MARKER"
-echo "exit_status=$status" >> "$MARKER"
-echo "log=$LOG" >> "$MARKER"
-
-cat >&2 <<BANNER
+cat > "$MARKER" <<BANNER
 
 ################################################################################
-# R PACKAGE INSTALL FAILED (exit $status)
+# R PACKAGE INSTALL FAILED on $(date -Iseconds) (exit $status)
 #
-# The R environment is incomplete — scripts in R/ will fail to load packages.
-# See $LOG for the full install output.
+# The R environment is incomplete. Scripts in R/ will fail to load packages.
+# Full output: $LOG
 #
-# To retry (the script is idempotent and cleans stale locks):
-#     bash .devcontainer/run_r_install.sh
+# To retry:
+#     bash $SCRIPT
 #
-# Marker file: $MARKER (removed automatically on next successful install)
+# This message shows in each new terminal until an install succeeds.
+# After a repair by hand, remove it with: rm $MARKER
 ################################################################################
 
 BANNER
+
+if ! grep -qsxF "$BASHRC_LINE" "$BASHRC"; then
+    # The newline in front keeps the line separate when the file does not end
+    # with one.
+    printf '\n%s\n' "$BASHRC_LINE" >> "$BASHRC"
+fi
+
+cat "$MARKER" >&2
 
 exit 0
