@@ -9,7 +9,7 @@ import pytest
 
 from python.solver import model_data, model_factory, model_run as model_run_module, model_solver
 from python.solver.constants import (
-    DISTANCE_DEST_TYPE, DISTANCE_ID_DEST, DISTANCE_ID_ORIG, DISTANCE_TOTAL_POPULATION,
+    DISTANCE_DEST_TYPE, DISTANCE_DEST_TYPE_POTENTIAL, DISTANCE_ID_DEST, DISTANCE_ID_ORIG, DISTANCE_TOTAL_POPULATION,
 )
 from python.solver.model_run import ModelRun
 from python.solver.model_config import PollingModelConfig
@@ -230,4 +230,4 @@ def total_population(clean_distances_df):
 
 @pytest.fixture(scope='module')
 def potential_precincts(clean_distances_df):
-    yield set(clean_distances_df[clean_distances_df[DISTANCE_DEST_TYPE] == 'potential'][DISTANCE_ID_DEST])
+    yield set(clean_distances_df[clean_distances_df[DISTANCE_DEST_TYPE] == DISTANCE_DEST_TYPE_POTENTIAL][DISTANCE_ID_DEST])

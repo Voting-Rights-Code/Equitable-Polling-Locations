@@ -13,7 +13,7 @@ from python.solver import model_data
 from python.solver.constants import (
     CEN20_GEO_ID, DISTANCE_DEST_TYPE, DISTANCE_DISTANCE, DISTANCE_DISTANCE_M, DISTANCE_DISTANCE_TYPE,
     DISTANCE_DURATION_S, DISTANCE_ID_ORIG, DISTANCE_ID_DEST, DISTANCE_LOCATION_TYPE, DISTANCE_ORIG_LAT,
-    DISTANCE_ORIG_LON, DISTANCE_SOURCE, POT_LOC_LOCATION,
+    DISTANCE_ORIG_LON, DISTANCE_SOURCE, DISTANCE_SOURCE_DRIVING, DISTANCE_SOURCE_HAVERSINE, POT_LOC_LOCATION,
 )
 from python.solver.model_config import PollingModelConfig
 from python.solver.model_data import _log_transform_metric_columns, apply_metric, insert_driving_distances
@@ -368,7 +368,8 @@ def test_apply_metric_keeps_the_column_position():
     '''distance and distance_type take the places of the columns that they come from.'''
     config = _driving_config('driving_distance')
     df = pd.DataFrame({
-        DISTANCE_ID_ORIG: ['a'], DISTANCE_DISTANCE_M: [100.0], DISTANCE_SOURCE: ['driving'], DISTANCE_ID_DEST: ['b'],
+        DISTANCE_ID_ORIG: ['a'], DISTANCE_DISTANCE_M: [100.0], DISTANCE_SOURCE: [DISTANCE_SOURCE_DRIVING],
+        DISTANCE_ID_DEST: ['b'],
     })
 
     result = apply_metric(config, df)
@@ -379,7 +380,7 @@ def test_apply_metric_keeps_the_column_position():
 def test_apply_metric_haversine_without_duration_column():
     '''A haversine frame has no duration_s column; apply_metric still works.'''
     config = _driving_config('haversine')
-    df = pd.DataFrame({DISTANCE_DISTANCE_M: [100.0], DISTANCE_SOURCE: ['haversine']})
+    df = pd.DataFrame({DISTANCE_DISTANCE_M: [100.0], DISTANCE_SOURCE: [DISTANCE_SOURCE_HAVERSINE]})
 
     result = apply_metric(config, df)
 

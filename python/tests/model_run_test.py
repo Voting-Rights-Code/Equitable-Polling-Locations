@@ -14,9 +14,9 @@ import os
 
 from python.solver import model_factory, model_results
 from python.solver.constants import (
-    DISTANCE_DEST_TYPE, DISTANCE_DISTANCE, DISTANCE_DISTANCE_TYPE, DISTANCE_ID_DEST, DISTANCE_ID_ORIG,
-    DISTANCE_TOTAL_POPULATION, DISTANCE_TYPE_HAVERSINE_DISTANCE, DISTANCE_WEIGHTED_DIST, DOMAIN_WEIGHTED_DIST,
-    RESULT_AVG_DIST, RESULT_KP_FACTOR, RESULT_MATCHING, RESULT_Y_EDE,
+    DISTANCE_DEST_TYPE, DISTANCE_DEST_TYPE_POLLING, DISTANCE_DISTANCE, DISTANCE_DISTANCE_TYPE, DISTANCE_ID_DEST,
+    DISTANCE_ID_ORIG, DISTANCE_TOTAL_POPULATION, DISTANCE_TYPE_HAVERSINE_DISTANCE, DISTANCE_WEIGHTED_DIST,
+    DOMAIN_WEIGHTED_DIST, RESULT_AVG_DIST, RESULT_KP_FACTOR, RESULT_MATCHING, RESULT_Y_EDE,
 )
 from python.solver.model_results import compute_kp_score
 from python.solver.model_run import ModelRun
@@ -88,7 +88,8 @@ def test_max_new_constraint(potential_precincts, open_precincts, testing_config_
 
 def test_min_old_constraint(clean_distances_df, open_precincts, potential_precincts, testing_config_base):
     #number of old precincts more than minpctold of old polls
-    old_polls = clean_distances_df[clean_distances_df[DISTANCE_DEST_TYPE] == 'polling'][DISTANCE_ID_DEST].nunique()
+    is_old_poll = clean_distances_df[DISTANCE_DEST_TYPE] == DISTANCE_DEST_TYPE_POLLING
+    old_polls = clean_distances_df[is_old_poll][DISTANCE_ID_DEST].nunique()
     assert old_polls > 0
     old_precincts = open_precincts.difference(potential_precincts)
     assert len(old_precincts) >= testing_config_base.minpctold*old_polls

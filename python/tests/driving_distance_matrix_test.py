@@ -6,6 +6,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from python.solver.constants import (
+    DISTANCE_DISTANCE_M, DISTANCE_DURATION_S, DISTANCE_ID_DEST, DISTANCE_ID_ORIG,
+)
 from python.utils.driving_distance_matrix import (
     MATRIX_CELL_LIMIT,
     MAX_SOURCES_PER_BATCH,
@@ -36,8 +39,8 @@ class TestConcatNonempty:
 
     def test_empty_frame_does_not_change_the_result(self):
         '''An empty frame in the list changes neither the rows nor the dtypes.'''
-        empty = pd.DataFrame(columns=['id_orig', 'id_dest', 'distance_m'])
-        rows = pd.DataFrame({'id_orig': ['s0'], 'id_dest': ['d'], 'distance_m': [12.5]})
+        empty = pd.DataFrame(columns=[DISTANCE_ID_ORIG, DISTANCE_ID_DEST, DISTANCE_DISTANCE_M])
+        rows = pd.DataFrame({DISTANCE_ID_ORIG: ['s0'], DISTANCE_ID_DEST: ['d'], DISTANCE_DISTANCE_M: [12.5]})
 
         result = concat_nonempty([empty, rows])
 
@@ -45,12 +48,12 @@ class TestConcatNonempty:
 
     def test_all_empty_returns_an_empty_frame_with_the_columns(self):
         '''A list of empty frames gives an empty frame that keeps the column names.'''
-        empty = pd.DataFrame(columns=['id_orig', 'id_dest', 'distance_m'])
+        empty = pd.DataFrame(columns=[DISTANCE_ID_ORIG, DISTANCE_ID_DEST, DISTANCE_DISTANCE_M])
 
         result = concat_nonempty([empty, empty])
 
         assert result.empty
-        assert list(result.columns) == ['id_orig', 'id_dest', 'distance_m']
+        assert list(result.columns) == [DISTANCE_ID_ORIG, DISTANCE_ID_DEST, DISTANCE_DISTANCE_M]
 
 
 class TestGetOriginsWithBlankMetrics:
@@ -58,36 +61,36 @@ class TestGetOriginsWithBlankMetrics:
 
     def test_returns_origins_with_a_blank_distance(self):
         df = pd.DataFrame({
-            'id_orig': ['a', 'a', 'b', 'b', 'c'],
-            'id_dest': ['x', 'y', 'x', 'y', 'x'],
-            'distance_m': [10.0, None, 20.0, 30.0, None],
-            'duration_s': [1.0, 2.0, 3.0, 4.0, 5.0],
+            DISTANCE_ID_ORIG: ['a', 'a', 'b', 'b', 'c'],
+            DISTANCE_ID_DEST: ['x', 'y', 'x', 'y', 'x'],
+            DISTANCE_DISTANCE_M: [10.0, None, 20.0, 30.0, None],
+            DISTANCE_DURATION_S: [1.0, 2.0, 3.0, 4.0, 5.0],
         })
         assert get_origins_with_blank_metrics(df) == {'a', 'c'}
 
     def test_returns_origins_with_a_blank_duration(self):
         df = pd.DataFrame({
-            'id_orig': ['a', 'a', 'b', 'b', 'c'],
-            'id_dest': ['x', 'y', 'x', 'y', 'x'],
-            'distance_m': [10.0, 15.0, 20.0, 30.0, 40.0],
-            'duration_s': [1.0, None, 3.0, 4.0, None],
+            DISTANCE_ID_ORIG: ['a', 'a', 'b', 'b', 'c'],
+            DISTANCE_ID_DEST: ['x', 'y', 'x', 'y', 'x'],
+            DISTANCE_DISTANCE_M: [10.0, 15.0, 20.0, 30.0, 40.0],
+            DISTANCE_DURATION_S: [1.0, None, 3.0, 4.0, None],
         })
         assert get_origins_with_blank_metrics(df) == {'a', 'c'}
 
     def test_returns_every_origin_when_duration_column_is_absent(self):
         df = pd.DataFrame({
-            'id_orig': ['a', 'b'],
-            'id_dest': ['x', 'x'],
-            'distance_m': [10.0, 20.0],
+            DISTANCE_ID_ORIG: ['a', 'b'],
+            DISTANCE_ID_DEST: ['x', 'x'],
+            DISTANCE_DISTANCE_M: [10.0, 20.0],
         })
         assert get_origins_with_blank_metrics(df) == {'a', 'b'}
 
     def test_returns_empty_set_when_none_missing(self):
         df = pd.DataFrame({
-            'id_orig': ['a', 'b'],
-            'id_dest': ['x', 'x'],
-            'distance_m': [10.0, 20.0],
-            'duration_s': [1.0, 2.0],
+            DISTANCE_ID_ORIG: ['a', 'b'],
+            DISTANCE_ID_DEST: ['x', 'x'],
+            DISTANCE_DISTANCE_M: [10.0, 20.0],
+            DISTANCE_DURATION_S: [1.0, 2.0],
         })
         assert get_origins_with_blank_metrics(df) == set()
 
@@ -120,8 +123,8 @@ class TestMatrixResponseToLongDf:
             distances=[[10.0, 20.0], [30.0, 40.0]],
             durations=[[1.0, 2.0], [3.0, 4.0]],
         )
-        a_x = df.loc[(df['id_orig'] == 'a') & (df['id_dest'] == 'x'), 'distance_m'].iloc[0]
-        b_y = df.loc[(df['id_orig'] == 'b') & (df['id_dest'] == 'y'), 'distance_m'].iloc[0]
+        a_x = df.loc[(df[DISTANCE_ID_ORIG] == 'a') & (df[DISTANCE_ID_DEST] == 'x'), DISTANCE_DISTANCE_M].iloc[0]
+        b_y = df.loc[(df[DISTANCE_ID_ORIG] == 'b') & (df[DISTANCE_ID_DEST] == 'y'), DISTANCE_DISTANCE_M].iloc[0]
         assert a_x == 10.0
         assert b_y == 40.0
 
@@ -133,10 +136,10 @@ class TestMatrixResponseToLongDf:
             distances=[[None, None]],
             durations=[[None, None]],
         )
-        assert pd.api.types.is_float_dtype(df['distance_m'])
-        assert df['distance_m'].isna().all()
-        assert pd.api.types.is_float_dtype(df['duration_s'])
-        assert df['duration_s'].isna().all()
+        assert pd.api.types.is_float_dtype(df[DISTANCE_DISTANCE_M])
+        assert df[DISTANCE_DISTANCE_M].isna().all()
+        assert pd.api.types.is_float_dtype(df[DISTANCE_DURATION_S])
+        assert df[DISTANCE_DURATION_S].isna().all()
 
 
 class TestBuildDistanceMatrix:
@@ -197,9 +200,9 @@ class TestBuildDistanceMatrix:
         )
         # query_directions should have been called for the failing source x each dest.
         assert mock_directions.called
-        assert (result['distance_m'] == 12345.0).any()
-        retried_row = result[result['distance_m'] == 12345.0]
-        assert retried_row['duration_s'].tolist() == [600.0]
+        assert (result[DISTANCE_DISTANCE_M] == 12345.0).any()
+        retried_row = result[result[DISTANCE_DISTANCE_M] == 12345.0]
+        assert retried_row[DISTANCE_DURATION_S].tolist() == [600.0]
         # The directions URL must be derived from the matrix URL via the project helper.
         expected_directions_url = 'http://ors:8080/ors/v2/directions/driving-car'
         for call in mock_directions.call_args_list:
@@ -222,9 +225,9 @@ class TestUnroutableOriginsAreDropped:
             matrix_url='http://ors:8082/ors/v2/matrix/driving-car',
             log_fh=log_fh, verbosity=0,
         )
-        assert set(df['id_orig']) == {'s0'}
-        assert df['distance_m'].notna().all()
-        assert df['duration_s'].notna().all()
+        assert set(df[DISTANCE_ID_ORIG]) == {'s0'}
+        assert df[DISTANCE_DISTANCE_M].notna().all()
+        assert df[DISTANCE_DURATION_S].notna().all()
 
     @patch('python.utils.driving_distance_matrix._batch_size', return_value=1)
     @patch('python.utils.driving_distance_matrix.query_matrix')
@@ -244,9 +247,9 @@ class TestUnroutableOriginsAreDropped:
         )
         assert mock_batch_size.called
         assert mock_query.call_count == 2
-        assert set(df['id_orig']) == {'s0'}
-        assert list(df['distance_m']) == [100.0]
-        assert list(df['duration_s']) == [12.0]
+        assert set(df[DISTANCE_ID_ORIG]) == {'s0'}
+        assert list(df[DISTANCE_DISTANCE_M]) == [100.0]
+        assert list(df[DISTANCE_DURATION_S]) == [12.0]
 
 
 class TestIdentifyUnmatchedPairs:
@@ -447,20 +450,20 @@ class TestRejectNegativeMetricValues:
 
     def test_negative_distance_raises(self):
         df = pd.DataFrame({
-            'id_orig': ['a', 'b'],
-            'id_dest': ['x', 'x'],
-            'distance_m': [-1.0, 50.0],
-            'duration_s': [12.0, 30.0],
+            DISTANCE_ID_ORIG: ['a', 'b'],
+            DISTANCE_ID_DEST: ['x', 'x'],
+            DISTANCE_DISTANCE_M: [-1.0, 50.0],
+            DISTANCE_DURATION_S: [12.0, 30.0],
         })
         with pytest.raises(ValueError, match='negative'):
             _reject_negative_metric_values(df)
 
     def test_negative_duration_raises(self):
         df = pd.DataFrame({
-            'id_orig': ['a', 'b'],
-            'id_dest': ['x', 'x'],
-            'distance_m': [10.0, 50.0],
-            'duration_s': [-2.0, 30.0],
+            DISTANCE_ID_ORIG: ['a', 'b'],
+            DISTANCE_ID_DEST: ['x', 'x'],
+            DISTANCE_DISTANCE_M: [10.0, 50.0],
+            DISTANCE_DURATION_S: [-2.0, 30.0],
         })
         with pytest.raises(ValueError, match='negative'):
             _reject_negative_metric_values(df)
@@ -469,10 +472,10 @@ class TestRejectNegativeMetricValues:
         # 0 (a residence at its own polling place) and ORS nulls (no-route, NaN)
         # are valid, not negative, so the check must not raise.
         df = pd.DataFrame({
-            'id_orig': ['a', 'b', 'c'],
-            'id_dest': ['x', 'x', 'x'],
-            'distance_m': [0.0, 50.0, float('nan')],
-            'duration_s': [0.0, 30.0, float('nan')],
+            DISTANCE_ID_ORIG: ['a', 'b', 'c'],
+            DISTANCE_ID_DEST: ['x', 'x', 'x'],
+            DISTANCE_DISTANCE_M: [0.0, 50.0, float('nan')],
+            DISTANCE_DURATION_S: [0.0, 30.0, float('nan')],
         })
         _reject_negative_metric_values(df)
 
@@ -528,9 +531,9 @@ class TestMatrixResponseCarriesDuration:
             durations=[[0.0, 9.0], [18.0, 0.0]],
         )
         assert set(df.columns) == {'id_orig', 'id_dest', 'distance_m', 'duration_s'}
-        row = df[(df['id_orig'] == 'a') & (df['id_dest'] == 'y')].iloc[0]
-        assert row['distance_m'] == 100.0
-        assert row['duration_s'] == 9.0
+        row = df[(df[DISTANCE_ID_ORIG] == 'a') & (df[DISTANCE_ID_DEST] == 'y')].iloc[0]
+        assert row[DISTANCE_DISTANCE_M] == 100.0
+        assert row[DISTANCE_DURATION_S] == 9.0
 
 
 class TestBuildMatrixHappyPathDuration:
@@ -547,7 +550,7 @@ class TestBuildMatrixHappyPathDuration:
             log_fh=log_fh, verbosity=0,
         )
         assert 'duration_s' in df.columns
-        assert df.iloc[0]['duration_s'] == 12.0
+        assert df.iloc[0][DISTANCE_DURATION_S] == 12.0
 
 
 class TestResumeEmptyFrameHasDuration:

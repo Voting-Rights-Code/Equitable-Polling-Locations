@@ -56,7 +56,7 @@ A test whose entire premise guards a since-deleted code path has no value even i
 
 - Config paths are case-sensitive: use `Gwinnett_GA`, not `Gwinnett_Ga`
 - Read columns only with `df[CONSTANT]`, not as an attribute such as `df.id_dest`. The constants are in `python/solver/constants.py`
-- In tests, also use the constants for column names. The exception is a test that checks the format of a file or a database table: there, write the name as a string, such as `'duration_s'`, so that the test fails if the stored name changes
+- In tests, also use the constants for column names and for the values that a column stores, such as `DISTANCE_DEST_TYPE_POLLING`. The exception is a test that checks what a file or a database table contains: there, write a string, such as `'duration_s'` or `'driving'`, so that the test fails if the stored name or value changes
 - Two data sources: `csv` (local files) or `db` (BigQuery) — set in `PollingModelConfig`
 - Environment names are defined in `settings.yaml`
 - Git LFS required for large dataset files (distances, shapefiles)
