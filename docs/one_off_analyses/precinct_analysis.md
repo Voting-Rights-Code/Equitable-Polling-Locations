@@ -1,15 +1,15 @@
 # Precinct analysis
 
-Monongalia County, WV, asked how many voters live far from their polling location, and whether a better assignment would bring them closer. We measured the drive time from every census block to its polling location under the current precincts, and again under the model's optimal assignment. Before we could do that, we had to fix the places where the state's precinct map and the county's precinct list disagree. Delivered in July 2026.
+Monongalia County, WV, asked how many potential voters live far from their polling location, and whether a better assignment would bring them closer. We measured the drive time from every census block to its polling location under the current precincts, and again under the model's optimal assignment. Before we could do that, we had to fix the places where the state's precinct map and the county's precinct list disagree. Delivered in July 2026.
 
 ## The question
 
-The county asked two questions in July 2026:
+In order to be informed ahead of future redistricting, the county wanted to know more about how far potential voters have to travel to the polls. It asked two questions in July 2026:
 
 1. Which census blocks are more than 15 or 20 minutes' drive from their assigned polling location, under the current precincts?
 2. Which blocks are that far under the model's optimal assignment?
 
-The comparison between the two answers shows how much of the long drive time comes from the way voters are assigned to polling locations, and how much would remain under the best assignment.
+The comparison between the two answers shows how much of the long drive time comes from the way potential voters are assigned to polling locations, and how much would remain under the best assignment.
 
 ## How we answer it
 
@@ -75,7 +75,7 @@ With every block assigned to a polling location, we flag the far blocks under bo
 
 ## Choices and limits
 
-1. **Largest-overlap assignment.** A block that a precinct boundary cuts through goes to one precinct only. Its voters may in fact be split between two precincts. The flagged layers from step 1 show where this matters.
+1. **Largest-overlap assignment.** A block that a precinct boundary cuts through goes to one precinct only. Its potential voters may in fact be split between two precincts. The flagged layers from step 1 show where this matters.
 2. **The county list is treated as correct.** Where the two sources disagree, the county's version wins, after review.
 3. **Fixed thresholds.** The thresholds of 15 and 20 minutes come from the contract with the county. The colour scale of the maps starts at 15 minutes.
 4. **Blocks with no population, under the model.** They get the location of their nearest neighbour. This affects only the outlines on the optimal maps, not any drive time or count. The current code draws these outlines differently from the maps that were delivered. A rerun therefore does not reproduce the delivered optimal maps exactly. See [ADR 0003](../development/decisions/0003-Solver-precinct-outlines-differ-from-what-was-delivered.md). It names the commit that made the delivered maps.
