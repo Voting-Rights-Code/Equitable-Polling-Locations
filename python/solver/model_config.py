@@ -7,16 +7,16 @@
 ''' Utils for configuring models '''
 from typing import List, Literal
 from dataclasses import dataclass, field, fields, MISSING
+from datetime import datetime
 
 import yaml
-import datetime as dt
 
 from .constants import (
-    CONFIG_DB_ID, CONFIG_COMMIT_HASH, CONFIG_RUN_TIME, CONFIG_FILE_PATH, CONFIG_LOG_FILE_PATH,
+    CONFIG_DB_ID, CONFIG_FILE_PATH, CONFIG_LOG_FILE_PATH,
     CONFIG_MAP_SOURCE_DATE, CONFIG_LOCATION_SOURCE, CONFIG_YEAR, CONFIG_BAD_TYPES, CONFIG_PENALIZED_SITES,
     DATA_SOURCE_CSV,
     CONFIG_DRIVING, CONFIG_METRIC, METRIC_HAVERSINE, METRIC_DRIVING_DISTANCE, METRIC_DRIVING_TIME,
-    TIGER20_BG_CENTROID,
+    TIGER20_BG_CENTROID, UNKNOWN_MAP_SOURCE_DATE,
 )
 from python.utils.environments import Environment
 
@@ -29,10 +29,9 @@ NON_EMPTY_ARRAYS = [CONFIG_YEAR]
 
 ENVIRONMENT = 'environment'
 
-# For now map_source_date is not required, map_source_date is for future proofing
 IGNORE_ON_LOAD = [
-    CONFIG_DB_ID, CONFIG_COMMIT_HASH, CONFIG_RUN_TIME, CONFIG_FILE_PATH,
-    CONFIG_LOG_FILE_PATH, CONFIG_MAP_SOURCE_DATE, CONFIG_LOCATION_SOURCE,
+    CONFIG_DB_ID, CONFIG_FILE_PATH,
+    CONFIG_LOG_FILE_PATH, CONFIG_LOCATION_SOURCE,
     ENVIRONMENT,
 ]
 
@@ -48,6 +47,9 @@ def fill_config_defaults(config_values: dict, config_label: str) -> dict:
     because that is what driving meant before the metric field existed, otherwise
     haversine. An empty field that has no default stays None. For example, None in
     precincts_open means the number of existing polling places.
+
+    A map_source_date without quotes in a YAML file is a number. It becomes text here, so that
+    the config gets the same id with and without quotes.
 
     Args:
         config_values: Config field names and their values.
@@ -75,7 +77,50 @@ def fill_config_defaults(config_values: dict, config_label: str) -> dict:
             f'because {CONFIG_DRIVING} is true.'
         )
 
+    if isinstance(filled_values.get(CONFIG_MAP_SOURCE_DATE), int):
+        filled_values[CONFIG_MAP_SOURCE_DATE] = str(filled_values[CONFIG_MAP_SOURCE_DATE])
+
     return filled_values
+
+
+def check_map_source_date(config_values: dict, config_label: str) -> None:
+    '''Check that map_source_date is a real date, and that the config uses a map.
+
+    Both ways to read a config use this check: a YAML file and a database row.
+
+    Args:
+        config_values: Config field names and their values, from fill_config_defaults.
+        config_label: Names the config at the start of each error message.
+
+    Raises:
+        ValueError: When the date is not in the form YYYYMMDD, when it is the database label for
+            an unknown map, or when driving is off.
+    '''
+    map_source_date = config_values.get(CONFIG_MAP_SOURCE_DATE)
+    if map_source_date is None:
+        return
+
+    try:
+        # strptime also accepts a month or a day of one digit, so compare the result with the value.
+        is_valid = datetime.strptime(map_source_date, '%Y%m%d').strftime('%Y%m%d') == map_source_date
+    except (TypeError, ValueError):
+        is_valid = False
+    if not is_valid:
+        raise ValueError(
+            f'{config_label} has {CONFIG_MAP_SOURCE_DATE}={map_source_date!r}; it must be a date in the form '
+            "YYYYMMDD, for example '20260618', or null for old distances whose map is not known."
+        )
+    if map_source_date == UNKNOWN_MAP_SOURCE_DATE:
+        raise ValueError(
+            f'{config_label} has {CONFIG_MAP_SOURCE_DATE}={map_source_date!r}. That is the database label for '
+            f'an unknown map, and not the date of a map. Set {CONFIG_MAP_SOURCE_DATE} to null to use these distances.'
+        )
+
+    if not config_values.get(CONFIG_DRIVING, False):
+        raise ValueError(
+            f'{config_label} has {CONFIG_MAP_SOURCE_DATE}={map_source_date!r}, but {CONFIG_DRIVING} is false. '
+            'Only driving distances come from a map.'
+        )
 
 
 def check_driving_and_metric(config_values: dict, config_label: str) -> None:
@@ -188,10 +233,9 @@ class PollingModelConfig:
     config does not give it, fill_config_defaults sets it from `driving`.
     check_driving_and_metric checks that the two agree.'''
 
-    commit_hash: str = None
-    '''NOT CURRENTLY IN USE. Git commit under which this code was run'''
-    run_time: dt.datetime = None
-    '''NOT CURRENTLY IN USE. Time at which model run was initiated'''
+    map_source_date: str = None
+    ''' For driving configs, the date (YYYYMMDD) of the map that the distances must come from. The run
+    stops if there are no distances from that map. None means old distances whose map is not known. '''
 
     config_file_path: str = None
     ''' The path to the file that defines this config.  '''
@@ -204,9 +248,6 @@ class PollingModelConfig:
 
     data_source: Literal['csv', 'db'] = DATA_SOURCE_CSV
     ''' Where to retrieve the location data from, either a CSV file or the database. '''
-
-    map_source_date: str = None
-    ''' The date (YYYYMMDD) of the maps source to use if driving distances are used. '''
 
     environment: Environment = None
     ''' Environment configs, specifically on which bigquery project and dataset
@@ -257,6 +298,7 @@ class PollingModelConfig:
             config_label = f'Config file {config_yaml_path}'
             config = fill_config_defaults(config, config_label)
             check_driving_and_metric(config, config_label)
+            check_map_source_date(config, config_label)
 
             result = PollingModelConfig(**config)
 

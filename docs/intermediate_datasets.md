@@ -10,6 +10,9 @@ A few notes:
 * Working locally: 
     * The datasets are stored in `datasets/polling/<Location>/<Location>_(driving_)distances_<census_year>(_log).csv`
     * The terms `log` and `driving` only appear if those flags are set to TRUE in the config file
+    * Driving files also have the date of the map data after the census year, for example `Gwinnett_County_GA_driving_distances_2020_20260618_log.csv`. Older files have no date.
+    * A run uses only the file with the `map_source_date` of its config, or the file with no date if the config has none. It never chooses another map. If there are no distances for that map, the run stops and lists the dates that exist.
+    * A database run reads this file first. If the file does not exist, it downloads the data and saves it under this name.
     * The program checks if the correct file exists in the data, and creates it if it does not. 
 * Working on the database:
     * This data is stored in the table `equitable-polling-locations.equitable_polling_locations_prod.distance_data`
@@ -19,7 +22,8 @@ A few notes:
             * Census year
             * list of locations to be created
             * -t : type of distance. `linear` (default) or `log`
-            * -d : map date for driving distances (if driving distances desired)
+            * -d : use driving distances
+            * --map-source-date : the map date (YYYYMMDD) of the driving distances, or `none` if the map is not known. Only needed when a location has more than one map in the database
 
 ### **Distances and demographic data**:
 This is the main data set that the optimizer uses. It includes polling locations from previous years, potential polling locations, and block group centroids, distances from block centroids to the above, and the demographic information for each census block.

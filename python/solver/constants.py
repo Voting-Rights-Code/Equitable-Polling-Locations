@@ -28,8 +28,6 @@ CONFIG_YEAR = 'year'
 CONFIG_BAD_TYPES = 'bad_types'
 CONFIG_PENALIZED_SITES = 'penalized_sites'
 CONFIG_DB_ID = 'db_id'
-CONFIG_COMMIT_HASH = 'commit_hash'
-CONFIG_RUN_TIME = 'run_time'
 CONFIG_FILE_PATH = 'config_file_path'
 CONFIG_LOG_FILE_PATH = 'log_file_path'
 CONFIG_MAP_SOURCE_DATE = 'map_source_date'
@@ -157,6 +155,5 @@ SOLVER_MODEL2 = 'model2'
 SOLVER_MODEL3 = 'model3'
 SOLVER_PENALTY = 'penalty'
 
-# This is the default map source date used for model runs until we implement a way to specify map source date in the
-# model config.
-DEFAULT_MAP_SOURCE_DATE = '20250101'
+# The database label for driving distances whose map is not known. It is not the date of a map.
+UNKNOWN_MAP_SOURCE_DATE = '20250101'

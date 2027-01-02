@@ -139,3 +139,42 @@ def test_haversine_config_can_allow_centroids(tmp_path):
     config_path = _write_config(tmp_path, overrides={'driving': False, 'metric': 'haversine', 'bad_types': []})
     config = PollingModelConfig.load_config(config_path)
     assert 'bg_centroid' not in config.bad_types
+
+
+@pytest.mark.parametrize('yaml_value', ['20260618', 20260618])
+def test_map_source_date_loads_as_text(tmp_path, yaml_value):
+    '''A date with or without quotes loads as the same text, so that both give the same config id.'''
+    config_path = _write_config(tmp_path, overrides={'map_source_date': yaml_value})
+    assert PollingModelConfig.load_config(config_path).map_source_date == '20260618'
+
+
+@pytest.mark.parametrize('overrides', [{}, {'map_source_date': None}])
+def test_map_source_date_is_optional(tmp_path, overrides):
+    '''A missing or empty date loads as None, which means old distances whose map is not known.'''
+    config_path = _write_config(tmp_path, overrides=overrides)
+    assert PollingModelConfig.load_config(config_path).map_source_date is None
+
+
+@pytest.mark.parametrize('yaml_value', ['2026-06-18', datetime.date(2026, 6, 18), '20261340', '2026618', ''])
+def test_map_source_date_must_be_a_date(tmp_path, yaml_value):
+    '''Any value that is not a real date in the form YYYYMMDD fails.'''
+    config_path = _write_config(tmp_path, overrides={'map_source_date': yaml_value})
+    with pytest.raises(ValueError, match='map_source_date.*YYYYMMDD.*or null'):
+        PollingModelConfig.load_config(config_path)
+
+
+def test_map_source_date_needs_driving(tmp_path):
+    '''A haversine config does not use a map, so a map date fails.'''
+    config_path = _write_config(
+        tmp_path, overrides={'driving': False, 'metric': 'haversine', 'map_source_date': '20260618'},
+    )
+    with pytest.raises(ValueError, match='map_source_date.*driving'):
+        PollingModelConfig.load_config(config_path)
+
+
+@pytest.mark.parametrize('yaml_value', ['20250101', 20250101])
+def test_map_source_date_rejects_the_label_for_an_unknown_map(tmp_path, yaml_value):
+    '''The database labels old sets with 20250101. It is not the date of a map, so a config uses null.'''
+    config_path = _write_config(tmp_path, overrides={'map_source_date': yaml_value})
+    with pytest.raises(ValueError, match='not the date of a map. Set map_source_date to null'):
+        PollingModelConfig.load_config(config_path)

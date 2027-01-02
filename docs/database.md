@@ -60,6 +60,8 @@ python run.py model_run_db_cli -vv Contained_in_Madison_City_of_WI_potential_con
 
 Before the first model runs, `model_run_db_cli` compares the tables that it writes to with the models in `python/database/models/`. If an upload would fail, it lists each problem and stops. The usual cause is that the dataset and your branch do not have the same migrations. Check that `-e` names the right environment. For your own scratch dataset, run `$ alembic upgrade head`. Do not migrate `equitable_polling_locations_prod` or a shared dataset for this. To run without the upload, use `-o csv`.
 
+The configs are loaded before this check. So on a database without the migration `b7e4c2f91a30`, which adds `map_source_date` to `model_configs`, the run stops with an SQL error about that column, and not with the list of problems. For your own scratch dataset, run `$ alembic upgrade head`. Here `-o csv` does not help, because that run also loads its configs from the database.
+
 # Database Imports
 
 ## Dataset Import Tools
@@ -94,6 +96,8 @@ Example of importing the latest Contained_in_Madison_City_of_WI and Gwinnett_Cou
 python run.py db_import_driving_distances_cli 2020 Contained_in_Madison_City_of_WI Gwinnett_County_GA
 ```
 
+The import stores the map date that is in the file name. A file with no date is stored with `20250101`, which is the label for an unknown map. If a location has files from more than one map, the import stops before it writes anything, and lists the dates. Then choose one with `--map-source-date`, for example `--map-source-date 20260618`, or `--map-source-date none` for the file with no date.
+
 Any errors importing will be written to the screen as well as the logs directory (by default) to the file `.../logs/<timestamp>_driving_distance_import_errors.csv`.
 
 
@@ -125,19 +129,29 @@ Example of building and importing the latest Contained_in_Madison_City_of_WI and
 python run.py db_import_distance_data_cli -d -t log 2020 Contained_in_Madison_City_of_WI Gwinnett_County_GA
 ```
 
+If the database has driving distances from more than one map for a location, choose one with `--map-source-date`, as for the driving distance import. A config uses this data only if its `map_source_date` is the same date, or is `null` when the map is not known.
+
 Any errors importing will be written to the screen as well as the logs directory (by default) to the file `.../logs/<timestamp>_distance_data_import_errors.csv`.
 
 ## Import existing model run csv result files into the BigQuery database
 
 Sometimes, it is necessary to manually add files to the database. For instance, if a config file was run locally initially (using model_run_cli), and then one desired to upload the source files and outputs to the database.
 
-To import existing csv files into the BigQuery database, use the db_import_cli script.
+To import existing configs and their result csv files into the BigQuery database, use the db_import_cli script. 
+
+Note, this does not import potential locations or distance data.
+To link the runs to the distance data that they used, import the distance data first. `db_import_distance_data_cli` prints a `Distance data set id`. Then give that id to `db_import_cli`.
 
 Here is an example of importing all results from Berkeley_County_SC_original_configs:
 
 ```bash
-python run.py db_import_cli ./datasets/configs/Berkeley_County_SC_original_configs/*.yaml
+python run.py db_import_cli --distance-data-set-id ID ./datasets/configs/Berkeley_County_SC_original_configs/*.yaml
 ```
+
+- The id applies to every config in the command. The script stops before it imports anything if the id does not match the location, census year, driving, and log distance of each config.
+- Without the id, the script also stops, and lists the ids that match. It does not choose one, because it cannot know which file the run used.
+- To import runs with no link, for example because their distance data is not in the database, use `--no-distance-data` in place of the id.
+- The script records your git `user.name` as the username. It leaves `commit_hash` empty, because it cannot know which code made the results.
 
 Any errors importing will be written to the screen as well as the logs directory (by default) to the file `.../logs/<timestamp>_import_errors.csv`.
 
@@ -175,6 +189,8 @@ All data written to the equitable_polling_locations_prod is intended to be immut
 * One-to-Many Relationship:
   * A single model_configs record can have many associated model_runs records.
   * Each model_runs record belongs to exactly one model_configs record.
+* The id of a model_configs record is calculated from its columns. After a migration adds a column, for example `map_source_date`, an unchanged config gets a new id when you import it again.
+* The view model_config_runs uses only the newest record of each config. So after such an import, the R analysis does not find the old results until you run the config again. The old results stay in the database.
 
 ### model_runs and output data tables
 * One-to-Many Relationships:

@@ -57,6 +57,25 @@ ORS_DATA_DIR = os.path.normpath(
     )
 )
 
+ORS_GRAPHS_DIR = os.path.normpath(
+    os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        '..', '..', 'datasets', 'ors_graphs',
+    )
+)
+
+
+def graph_dir_path(slug: str) -> str:
+    '''Return the path to the routing graph folder for a state slug.
+
+    Args:
+        slug: Geofabrik state slug.
+
+    Returns:
+        Absolute filesystem path under ``ORS_GRAPHS_DIR``.
+    '''
+    return os.path.join(ORS_GRAPHS_DIR, f'{slug}-buffered')
+
 
 def buffer_polygon_path(slug: str) -> str:
     '''Return the path to the buffer-polygon GeoJSON for a state slug.

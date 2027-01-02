@@ -17,6 +17,7 @@ import pytest
 
 from python.tests.e2e.conftest import run_cli
 from python.utils.directory_constants import RESULTS_BASE_DIR
+from python.utils.git_commit import get_run_commit_hash, get_run_username
 
 MODULE = 'python.scripts.model_run_db_cli'
 
@@ -206,7 +207,8 @@ class TestModelRunDbCliDbOutput:
         config_name = f'{sid}_config_basic'
         config_ref = f'{sid}/{config_name}'
 
-        result = run_cli(MODULE, config_ref, '-e', 'test', '-o', 'db')
+        # The override lets a developer run this test before they commit.
+        result = run_cli(MODULE, config_ref, '-e', 'test', '-o', 'db', '--allow-uncommitted')
 
         query = Query(test_environment)
 
@@ -232,6 +234,8 @@ class TestModelRunDbCliDbOutput:
             f"Expected exactly one ModelRun record for config_set='{sid}', "
             f"config_name='{config_name}', but found {len(run_rows)}."
         )
+        assert run_rows[0].username == get_run_username()
+        assert run_rows[0].commit_hash == get_run_commit_hash(allow_uncommitted=True)
 
         # A failed upload does not stop the run: it only sets success to False.
         assert run_rows[0].success is True, (

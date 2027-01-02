@@ -12,6 +12,7 @@ import urllib.request
 
 import geopandas as gpd
 
+from python.utils.map_date import MAP_DATE_HEADER
 from python.utils.ors_setup import (
     GEOFABRIK_STATE_SLUGS, STATE_CODE_TO_SLUG, ORS_DATA_DIR,
     buffer_polygon_path, buffered_pbf_path, us_source_url, us_source_path,
@@ -122,7 +123,8 @@ def build_buffered_pbf(state_slug: str) -> str:
     polygon_path = build_buffer_polygon(state_slug)
     try:
         subprocess.run(
-            ['osmium', 'extract', '--polygon', polygon_path,
+            # Without the output-header option, osmium drops the date of the map data.
+            ['osmium', 'extract', '--polygon', polygon_path, f'--output-header={MAP_DATE_HEADER}!',
              source_path, '-o', buffered_path],
             check=True,
         )

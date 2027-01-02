@@ -12,7 +12,7 @@ import pandas as pd
 from .model_solver import solve_model
 
 from python.database.query import Query
-from python.utils import build_distance_file_path
+from python.utils import build_distance_file_path, build_driving_distances_file_path, find_local_map_dates
 from python.utils.directory_constants import RESULTS_BASE_DIR
 
 from .constants import DISTANCE_DISTANCE, DISTANCE_ID_DEST, DISTANCE_ID_ORIG, DATA_SOURCE_CSV
@@ -24,6 +24,7 @@ from .model_data import (
     alpha_min,
     apply_metric,
     build_distance_data,
+    describe_missing_map,
     filter_distance_data,
     get_distance_data,
 )
@@ -157,20 +158,31 @@ class ModelRun():
 
         run_prefix = f'{self._config.config_set}/{self._config.config_name}'
 
-        source_path = build_distance_file_path(
-            self._config.census_year,
-            self._config.location,
-            self._config.driving,
-            self._config.log_distance,
-        )
-
         # Default to query being None to avoid unnecessary opening database connections
         query: Query=None
 
         # If we are using local files, build the source data if it doesn't already exist
         if self._config.data_source == DATA_SOURCE_CSV:
+            source_path = build_distance_file_path(
+                self._config.census_year,
+                self._config.location,
+                self._config.driving,
+                self._config.log_distance,
+                self._config.map_source_date,
+            )
+
             # Check if the local source file exists for the call get_distance_data below, if it doesn't then build it
             if not os.path.exists(source_path):
+                raw_path = build_driving_distances_file_path(self._config.map_source_date, self._config.location)
+                if self._config.driving and not os.path.exists(raw_path):
+                    # Never use another map instead: the config must show which map a run used.
+                    raise ValueError(describe_missing_map(
+                        self._config.location,
+                        self._config.map_source_date,
+                        find_local_map_dates(
+                            self._config.census_year, self._config.location, self._config.log_distance,
+                        ),
+                    ))
                 warnings.warn(f'File {source_path} not found. Creating it.')
                 build_distance_data(
                     data_source=DATA_SOURCE_CSV,
@@ -192,6 +204,7 @@ class ModelRun():
             driving=self._config.driving,
             query=query,
             log=self._log,
+            map_source_date=self._config.map_source_date,
         )
 
         distance_data_set_id = distance_data.distance_data_set_id
@@ -226,15 +239,22 @@ class ModelRun():
         )
 
 
-    def write_results_db(self) -> bool:
-        '''
-        Writes the model run results to the database configured in the environment specified in the config.
-        Returns False if any upload failed.
+    def write_results_db(self, username: str, commit_hash: str) -> bool:
+        '''Writes the model run results to the database configured in the environment specified in the config.
+
+        Args:
+            username: The person to record for this run, from python.utils.git_commit.get_run_username.
+            commit_hash: The commit to record for this run, from python.utils.git_commit.get_run_commit_hash.
+
+        Returns:
+            False if any upload failed.
         '''
         return write_results_bigquery(
             config=self._config,
             query=self._query,
             distance_data_set_id=self.run_setup.distance_data_set_id,
+            username=username,
+            commit_hash=commit_hash,
             result_df=self.result_df,
             demographic_prec=self.demographic_prec,
             demographic_res=self.demographic_res,

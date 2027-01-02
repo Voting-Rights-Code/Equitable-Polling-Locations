@@ -24,5 +24,6 @@ maxpctnew: 1 # in interval [0,1]
 minpctold: .75 # in interval [0,1]
 driving: True
 metric: driving_distance # haversine | driving_distance | driving_time
+map_source_date: null # The date of the map in the driving file name, in quotes: 'YYYYMMDD'. null = old distances with no date
 log_distance: False
 penalized_sites: null

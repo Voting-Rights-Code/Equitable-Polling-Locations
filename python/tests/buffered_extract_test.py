@@ -9,6 +9,8 @@ from python.utils.buffered_extract import (
 
 def test_buffer_polygon_contains_and_grows_state(tmp_path, monkeypatch):
     monkeypatch.setattr('python.utils.buffered_extract.ORS_DATA_DIR', str(tmp_path))
+    # buffer_polygon_path reads the folder from ors_setup, so it must change there too.
+    monkeypatch.setattr('python.utils.ors_setup.ORS_DATA_DIR', str(tmp_path))
     out_path = build_buffer_polygon('georgia', buffer_km=50)
     buffered = gpd.read_file(out_path)
     states = gpd.read_file('datasets/boundaries/us_states.geojson')

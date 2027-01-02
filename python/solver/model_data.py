@@ -388,7 +388,7 @@ def build_distance_data(
 
     if not output_path_override:
         output_path = build_distance_file_path(
-            census_year, location, driving, log_distance,
+            census_year, location, driving, log_distance, map_source_date,
         )
     else:
         output_path = output_path_override
@@ -445,7 +445,9 @@ def build_distance_data(
         # Load driving distances to insert them into distance_df
         if data_source == DATA_SOURCE_DB:
             # Load the driving_distances_df from DB
-            driving_distance_set = query.find_driving_distance_set(census_year, map_source_date, location)
+            driving_distance_set = query.find_driving_distance_set(
+                census_year, map_source_date or UNKNOWN_MAP_SOURCE_DATE, location,
+            )
             if not driving_distance_set:
                 # pylint: disable-next=line-too-long
                 raise ValueError('DrivingDistance set not found in database for census_year {census_year}, map_source_date {map_source_date}, location {location}.',)
@@ -454,7 +456,7 @@ def build_distance_data(
             driving_distances_df = get_db_driving_distances(query, driving_distance_set.id)
         else:
             # Load the driving_distances_df from CSV
-            driving_distances_df = get_csv_driving_distances(census_year, map_source_date, location)
+            driving_distances_df = get_csv_driving_distances(map_source_date, location)
 
         distance_df = insert_driving_distances(distance_df, driving_distances_df)
 
@@ -527,14 +529,12 @@ def insert_driving_distances(
     return combined_df
 
 
-def get_csv_driving_distances(census_year: str, map_source_date: str, location: str) -> pd.DataFrame:
+def get_csv_driving_distances(map_source_date: str | None, location: str) -> pd.DataFrame:
     '''
     Builds the path to the driving distances file and uses it to call load_driving_distances_csv to load
     the driving distances from the csv file.
     '''
-    driving_distance_file_path = build_driving_distances_file_path(
-        census_year, map_source_date, location,
-    )
+    driving_distance_file_path = build_driving_distances_file_path(map_source_date, location)
 
     if not os.path.exists(driving_distance_file_path):
         raise ValueError(f'Driving Distance File ({driving_distance_file_path}) not found.')
@@ -606,20 +606,45 @@ class DistanceData:
     distance_df: pd.DataFrame
     distance_data_set_id: str = None
 
+def describe_missing_map(location: str, map_source_date: str | None, found_dates: list[str | None]) -> str:
+    '''Explain that there are no driving distances for the map of a config, and list the dates to choose from.
+
+    Args:
+        location: The location of the config.
+        map_source_date: The map date of the config, or None.
+        found_dates: The map dates that have distances for the config. None stands for distances with no map date.
+
+    Returns:
+        The text for the error message.
+    '''
+    wanted = f'from the map of {map_source_date}' if map_source_date else 'with no map date'
+    real_dates = [date for date in found_dates if date]
+    listed_dates = ', '.join(real_dates) or 'none'
+    message = f'{location} has no driving distances {wanted}. Map dates found: {listed_dates}.'
+    if real_dates:
+        message += ' To use one of them, set map_source_date in the config.'
+    if None in found_dates:
+        message += ' There are also distances with no map date. To use those, set map_source_date to null.'
+    return message
+
+
 def get_distance_data_csv(
     census_year: str,
     location: str,
     log_distance: bool,
     driving: bool,
     log: bool,
+    map_source_date: str | None = None,
 ) -> DistanceData | None:
     '''
-    Builds the file path and loads the distance data from a CSV file using load_distance_data_csv
+    Builds the file path and loads the distance data from a CSV file using load_distance_data_csv.
+    For driving distances, this is the file with map_source_date in its name, or the file with no date
+    if map_source_date is None.
 
     Returns
     None if the file does not exist, otherwise returns the DistanceData object
     '''
-    distance_data_csv_path = build_distance_file_path(census_year, location, driving, log_distance)
+    distance_data_csv_path = build_distance_file_path(census_year, location, driving, log_distance, map_source_date)
 
     if not os.path.isfile(distance_data_csv_path):
         return None
@@ -641,14 +666,24 @@ def get_distance_data_db(
         driving: bool,
         query: Query,
         log: bool,
+        map_source_date: str | None = None,
 ) -> DistanceData:
-    ''' Get the distance data from the database '''
+    '''
+    Get the newest distance data from the database, for driving only from the map of map_source_date.
+    If map_source_date is None, only distances whose map is not known.
+    '''
     if log:
         print(f'Loading distance data for {location} from database')
 
     # Load locations from the database
-    distance_data_set = query.get_distance_data_set(census_year, location, log_distance, driving)
+    distance_data_set = query.get_distance_data_set(
+        census_year, location, log_distance, driving, map_source_date=map_source_date,
+    )
     if not distance_data_set:
+        if driving:
+            raise ValueError(describe_missing_map(
+                location, map_source_date, query.find_map_source_dates(census_year, location, log_distance),
+            ) + ' To import the data to the database, run python.scripts.db_import_distance_data_cli.')
         raise ValueError(
             # pylint: disable-next=line-too-long
             f'Could not find location set for census_year: {census_year}, location: {location}, log_distance: {log_distance}, driving: {driving} in the database. To import the data to the database, run python.scripts.db_import_locations_cli with the desired parameters.',
@@ -676,9 +711,12 @@ def get_distance_data(
     driving: bool,
     query: Query=None,
     log: bool=False,
+    map_source_date: str | None = None,
 ) -> DistanceData:
     '''
     Gets the distance data either from local files or from the database based on data_source.
+    map_source_date is the map that the config asks for. None means old
+    distances whose map is not known.
     '''
 
     if not census_year:
@@ -687,6 +725,7 @@ def get_distance_data(
     # Attempt to get the locations locally first - this saves much time if they have already been saved locally
     distance_data = get_distance_data_csv(
         census_year=census_year, location=location, log_distance=log_distance, driving=driving, log=log,
+        map_source_date=map_source_date,
     )
 
     if distance_data:
@@ -700,11 +739,12 @@ def get_distance_data(
     # distance_data was not found locally, we now have to get it from the database
     distance_data = get_distance_data_db(
         census_year=census_year, location=location, log_distance=log_distance, driving=driving, query=query, log=log,
+        map_source_date=map_source_date,
     )
 
     # Write the locations out locally
     output_path = build_distance_file_path(
-        census_year, location, driving, log_distance,
+        census_year, location, driving, log_distance, map_source_date,
     )
 
     # The following writes the distance data to a local CSV file as a way to cache it for future use
@@ -782,6 +822,7 @@ def apply_metric(config: PollingModelConfig, distance_df: pd.DataFrame) -> pd.Da
     ):
         cached_path = build_distance_file_path(
             config.census_year, config.location, config.driving, config.log_distance,
+            config.map_source_date,
         )
         raise ValueError(
             f'The distance metric is {config.metric!r} but the associated data has no '

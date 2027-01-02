@@ -35,6 +35,7 @@ Stores the configuration parameters used to generate optimization model output. 
 | capacity | FLOAT | NULLABLE | Multiplicative factor for the capacity constraint. Should be >= 1. Default: 1.0. If not paired with `fixed_capacity_site_number`, capacity varies with the number of precincts. |
 | driving | BOOLEAN | NULLABLE | If true, use driving distances (requires driving distance data). If false, use haversine (straight-line) distances. |
 | metric | STRING(256) | NULLABLE | The travel metric to optimize on: `haversine`, `driving_distance` or `driving_time`. Null for configs imported before this column existed; a model run then uses `driving_distance` if `driving` is true, otherwise `haversine`. |
+| map_source_date | STRING(8) | NULLABLE | For driving configs, the date (YYYYMMDD) of the map that the distances must come from. Null means old distances whose map is not known. |
 | fixed_capacity_site_number | INTEGER | NULLABLE | If set, holds the per-location capacity constant at this number of people, rather than varying with the number of open precincts. |
 | log_distance | BOOLEAN | NULLABLE | If true, the optimization uses the natural log of distances instead of raw distances. |
 | census_year | STRING(4) | NULLABLE | The census year for the distance source data. Default: `2020`. |
@@ -50,9 +51,9 @@ Records each execution of the optimization model against a config. A config may 
 |--------|------|------|-------------|
 | id | STRING(36) | REQUIRED | Primary key. UUID generated at creation. |
 | model_config_id | STRING(40) | REQUIRED | Foreign key to `model_configs.id`. The config this run was executed against. |
-| distance_data_set_id | STRING(36) | NULLABLE | Foreign key to `distance_data_sets.id`. The distance data used for this run. |
-| username | STRING(256) | NULLABLE | Username of the person who executed this run. |
-| commit_hash | STRING(256) | NULLABLE | Git commit hash of the codebase at the time of this run. |
+| distance_data_set_id | STRING(36) | NULLABLE | Foreign key to `distance_data_sets.id`. The distance data used for this run. Empty for a run that was imported with `--no-distance-data`. |
+| username | STRING(256) | NULLABLE | Username of the person who executed this run: the git `user.name` on their computer. For an imported run, the person who imported it. Runs made before this value was recorded are empty, or hold `chad` if they were imported. |
+| commit_hash | STRING(256) | NULLABLE | Git commit hash of the codebase at the time of this run. It ends in `-uncommitted` if files in `python/` had uncommitted changes. Empty for imported runs, and for runs made before this value was recorded. |
 | created_at | DATETIME | REQUIRED | Timestamp when this run was created (UTC). |
 | success | BOOLEAN | REQUIRED | True if this run completed successfully. Only successful runs appear in views. Default: false. |
 
@@ -108,7 +109,7 @@ Metadata for each import batch of driving distance data.
 |--------|------|------|-------------|
 | id | STRING(36) | REQUIRED | Primary key. UUID generated at creation. |
 | census_year | STRING(4) | REQUIRED | The census year the block group definitions reference (e.g., `2020`). |
-| map_source_date | STRING(8) | REQUIRED | The date of the map source data used to compute driving distances (e.g., Open Street Map extract date). |
+| map_source_date | STRING(8) | REQUIRED | The date (YYYYMMDD) of the OpenStreetMap data used to compute the driving distances. `20250101` means that the map is not known. |
 | location | STRING(256) | REQUIRED | The geographic location name (e.g., `Gwinnett_County_GA`). |
 | created_at | DATETIME | REQUIRED | Timestamp when this set was imported (UTC). |
 

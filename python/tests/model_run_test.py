@@ -222,7 +222,7 @@ def test_write_results_db_returns_whether_every_upload_worked(testing_config_bas
     monkeypatch.setattr(ModelRun, '_query', fake_query)
     config = dataclasses.replace(testing_config_base, db_id='test_config')
 
-    success = ModelRun(config).write_results_db()
+    success = ModelRun(config).write_results_db(username='test_user', commit_hash='a' * 40)
 
     assert success is (failed_import is None)
     assert model_run_row.success is success

@@ -3,7 +3,7 @@
 Reads census block centroids and the potential-locations CSV from disk
 (no DB read or census pulls enabled), calls OpenRouteService to build a 
 driving-distance matrix, and writes the canonical four-column long-form 
-CSV to ``datasets/driving/<location>/<location>_driving_distances.csv``.
+CSV to ``datasets/driving/<location>/<location>_driving_distances_<map date>.csv``.
 '''
 import argparse
 import os
@@ -34,6 +34,7 @@ from python.utils.driving_distance_matrix import (
     get_origins_with_blank_metrics,
     identify_unmatched_pairs,
 )
+from python.utils.map_date import MapDateError, get_checked_map_date
 from python.utils.ors_setup import state_slug_from_location
 from python.utils.ors_url import resolve_ors_url
 from python.utils.utils import (
@@ -41,6 +42,10 @@ from python.utils.utils import (
     build_potential_locations_file_path,
     log_date_prefix,
 )
+
+
+# The state of the testing fixture. run.py starts ORS for the same state.
+TESTING_STATE = 'georgia'
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -268,7 +273,8 @@ def main(argv=None):
         ``0`` on success; ``1`` when any requested origin lacks a usable
         distance or duration — either ORS could not route it, or a requested row for
         it in the output CSV has a blank ``distance_m`` or ``duration_s`` that ORS could
-        not fill. Exits via ``sys.exit(main())``
+        not fill; ``2`` when the state map and the routing graph come from
+        different maps, or when the config asks for another map. Exits via ``sys.exit(main())``
         from the if __name__ block.
     '''
     args = build_arg_parser().parse_args(argv)
@@ -281,9 +287,11 @@ def main(argv=None):
     config = PollingModelConfig.load_config(args.location_config)
 
     #check state validity
-    if not args.testing:
+    if args.testing:
+        state_slug = TESTING_STATE
+    else:
         try:
-            _ = state_slug_from_location(config.location)
+            state_slug = state_slug_from_location(config.location)
         except ValueError as exc:
             print(
                 f'Couldn\'t derive state from config (location={config.location}; {exc}).\n'
@@ -298,6 +306,24 @@ def main(argv=None):
                        f'{config.location} ({config.census_year})', log_fh)
         _log_and_print(f'log: {log_path}', log_fh)
 
+        #check that the routing graph was built from the current state map
+        try:
+            map_date = get_checked_map_date(state_slug)
+        except MapDateError as error:
+            _log_and_print(f'ERROR: {error}', log_fh)
+            return 2
+        if map_date:
+            _log_and_print(f'map date: {map_date}', log_fh)
+        else:
+            _log_and_print('WARNING: the date of the map data is not known. The state map and the routing graph '
+                           'have no date, or the graph is not on this computer.', log_fh)
+        if config.map_source_date != map_date:
+            _log_and_print(f'ERROR: The map_source_date of the config is {config.map_source_date or "null"}, but the '
+                           f'date of the routing graph is {map_date or "null"}. This config could not use the '
+                           'distances. Give the config the date of the graph, or use a graph from the map that '
+                           'the config asks for.', log_fh)
+            return 2
+
         locations, source_ids, dest_ids = derive_origins_and_destinations(config)
         _log_and_print(f'origins: {len(source_ids)}, destinations: {len(dest_ids)}', log_fh)
 
@@ -306,9 +332,7 @@ def main(argv=None):
         ###create and write distance matrix###
 
         #identify missing data if any
-        output_path = build_driving_distances_file_path(
-            config.census_year, config.map_source_date, config.location,
-        )
+        output_path = build_driving_distances_file_path(map_date, config.location)
         os.makedirs(os.path.dirname(output_path), exist_ok=True)
         existing_df, remaining_pairs = identify_unmatched_pairs(
             output_path, source_ids, dest_ids,

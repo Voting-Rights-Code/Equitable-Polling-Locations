@@ -426,6 +426,7 @@ def e2e_test_data(e2e_session_id, pytestconfig):
     # The autogen template runs with driving=False, so metric must be haversine
     # to satisfy the metric/driving agreement check.
     autogen_template['metric'] = 'haversine'
+    autogen_template['map_source_date'] = None
     autogen_template['penalized_sites'] = []
 
     autogen_template_path = os.path.join(config_subdir, f'{sid}_autogen.yaml_template')
