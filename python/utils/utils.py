@@ -179,7 +179,7 @@ def find_raw_map_dates(location: str) -> list[str | None]:
     return undated + sorted(_find_dates_in_names(build_driving_distances_file_path('YYYYMMDD', location)))
 
 
-def find_local_map_dates(census_year: str, location: str, log_distance: bool) -> list[str]:
+def find_local_map_dates(census_year: str, location: str, log_distance: bool) -> list[str | None]:
     '''List the map dates that a local driving run could use, to help a user choose one.
 
     Args:
@@ -189,12 +189,17 @@ def find_local_map_dates(census_year: str, location: str, log_distance: bool) ->
 
     Returns:
         The dates (YYYYMMDD) in the names of the raw and the finished driving files, oldest first.
+        None comes before them if there is a file with no date in its name.
     '''
-    raw_dates = _find_dates_in_names(build_driving_distances_file_path('YYYYMMDD', location))
+    raw_dates = find_raw_map_dates(location)
     finished_dates = _find_dates_in_names(
         build_distance_file_path(census_year, location, True, log_distance, 'YYYYMMDD')
     )
-    return sorted(raw_dates | finished_dates)
+    has_undated_file = None in raw_dates or os.path.isfile(
+        build_distance_file_path(census_year, location, True, log_distance, None)
+    )
+    undated = [None] if has_undated_file else []
+    return undated + sorted(finished_dates.union(date for date in raw_dates if date))
 
 
 def build_decennial_dir_path(location: str, geo: str) -> str:

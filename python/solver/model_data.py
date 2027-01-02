@@ -604,22 +604,26 @@ class DistanceData:
     distance_df: pd.DataFrame
     distance_data_set_id: str = None
 
-def describe_missing_map(location: str, map_source_date: str | None, found_dates: list[str]) -> str:
+def describe_missing_map(location: str, map_source_date: str | None, found_dates: list[str | None]) -> str:
     '''Explain that there are no driving distances for the map of a config, and list the dates to choose from.
 
     Args:
         location: The location of the config.
         map_source_date: The map date of the config, or None.
-        found_dates: The map dates that have distances for the config.
+        found_dates: The map dates that have distances for the config. None stands for distances with no map date.
 
     Returns:
         The text for the error message.
     '''
     wanted = f'from the map of {map_source_date}' if map_source_date else 'with no map date'
-    return (
-        f'{location} has no driving distances {wanted}. Map dates found: {", ".join(found_dates) or "none"}. '
-        'To use one of them, set map_source_date in the config.'
-    )
+    real_dates = [date for date in found_dates if date]
+    listed_dates = ', '.join(real_dates) or 'none'
+    message = f'{location} has no driving distances {wanted}. Map dates found: {listed_dates}.'
+    if real_dates:
+        message += ' To use one of them, set map_source_date in the config.'
+    if None in found_dates:
+        message += ' There are also distances with no map date. To use those, set map_source_date to null.'
+    return message
 
 
 def get_distance_data_csv(

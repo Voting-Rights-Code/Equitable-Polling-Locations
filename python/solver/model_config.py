@@ -108,12 +108,12 @@ def check_map_source_date(config_values: dict, config_label: str) -> None:
     if not is_valid:
         raise ValueError(
             f'{config_label} has {CONFIG_MAP_SOURCE_DATE}={map_source_date!r}; it must be a date in the form '
-            "YYYYMMDD, for example '20260618', or empty for old distances whose map is not known."
+            "YYYYMMDD, for example '20260618', or null for old distances whose map is not known."
         )
     if map_source_date == UNKNOWN_MAP_SOURCE_DATE:
         raise ValueError(
             f'{config_label} has {CONFIG_MAP_SOURCE_DATE}={map_source_date!r}. That is the database label for '
-            f'an unknown map, and not the date of a map. Leave {CONFIG_MAP_SOURCE_DATE} empty to use these distances.'
+            f'an unknown map, and not the date of a map. Set {CONFIG_MAP_SOURCE_DATE} to null to use these distances.'
         )
 
     if not config_values.get(CONFIG_DRIVING, False):

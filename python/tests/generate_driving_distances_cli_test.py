@@ -796,8 +796,8 @@ class TestMapDate:
             '20260618', '20270101',
             'map_source_date of the config is 20260618, but the date of the routing graph is 20270101',
         ),
-        ('20260618', None, 'map_source_date of the config is 20260618, but the date of the routing graph is empty'),
-        (None, '20260618', 'map_source_date of the config is empty, but the date of the routing graph is 20260618'),
+        ('20260618', None, 'map_source_date of the config is 20260618, but the date of the routing graph is null'),
+        (None, '20260618', 'map_source_date of the config is null, but the date of the routing graph is 20260618'),
     ])
     def test_stops_when_the_config_asks_for_another_map(
             self, mock_cfg_cls, mock_derive, mock_build, unused_mock_reach, tmp_path, capsys, checked_map_date,

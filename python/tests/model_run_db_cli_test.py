@@ -221,8 +221,8 @@ def test_main_does_not_ask_git_for_csv_output(recorded_runs, monkeypatch, tmp_pa
     assert recorded_runs == [(None, None)]
 
 
-def test_run_config_writes_the_username_and_commit_hash_to_the_model_runs_row(monkeypatch):
-    ''' The values given to run_config reach create_model_run. Only the solver and the database are fake. '''
+def test_run_config_writes_the_origin_of_the_run_to_the_model_runs_row(monkeypatch):
+    ''' The username, commit and distance data set reach create_model_run. The solver and the database are fake. '''
     created_runs = []
 
     class FakeRunQuery:
@@ -249,6 +249,7 @@ def test_run_config_writes_the_username_and_commit_hash_to_the_model_runs_row(mo
     model_run_db_cli.run_config(config, username=USERNAME, commit_hash=COMMIT_HASH)
 
     assert [(run['username'], run['commit_hash']) for run in created_runs] == [(USERNAME, COMMIT_HASH)]
+    assert created_runs[0]['distance_data_set_id'] == 'distance_set_1'
 
 
 def test_main_exits_before_any_run_when_a_table_does_not_match(main_runs, monkeypatch, tmp_path, capsys):

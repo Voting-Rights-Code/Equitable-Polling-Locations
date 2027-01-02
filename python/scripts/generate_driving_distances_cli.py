@@ -318,8 +318,8 @@ def main(argv=None):
             _log_and_print('WARNING: the date of the map data is not known. The state map and the routing graph '
                            'have no date, or the graph is not on this computer.', log_fh)
         if config.map_source_date != map_date:
-            _log_and_print(f'ERROR: The map_source_date of the config is {config.map_source_date or "empty"}, but the '
-                           f'date of the routing graph is {map_date or "empty"}. This config could not use the '
+            _log_and_print(f'ERROR: The map_source_date of the config is {config.map_source_date or "null"}, but the '
+                           f'date of the routing graph is {map_date or "null"}. This config could not use the '
                            'distances. Give the config the date of the graph, or use a graph from the map that '
                            'the config asks for.', log_fh)
             return 2

@@ -126,9 +126,11 @@ def test_distance_data_sets_match_the_map_date_exactly(distance_query, driving, 
     assert (newest.id if newest else None) == (expected_ids[0] if expected_ids else None)
 
 
-def test_find_map_source_dates_lists_the_real_dates(distance_query):
-    '''The label for an unknown map is not in the list, because a config cannot ask for it.'''
-    assert distance_query.find_map_source_dates('2020', 'testing', False) == ['20250601', '20260618']
+def test_find_map_source_dates_lists_what_a_config_can_ask_for(distance_query):
+    '''The label for an unknown map becomes None, because a config asks for it with an empty date.'''
+    assert distance_query.find_map_source_dates('2020', 'testing', False) == [None, '20250601', '20260618']
+    assert distance_query.find_map_source_dates('2020', 'testing', True) == [None]
+    assert distance_query.find_map_source_dates('2000', 'testing', False) == []
 
 
 def test_a_map_date_in_a_haversine_row_fails():

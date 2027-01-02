@@ -159,7 +159,7 @@ def test_map_source_date_is_optional(tmp_path, overrides):
 def test_map_source_date_must_be_a_date(tmp_path, yaml_value):
     '''Any value that is not a real date in the form YYYYMMDD fails.'''
     config_path = _write_config(tmp_path, overrides={'map_source_date': yaml_value})
-    with pytest.raises(ValueError, match='map_source_date.*YYYYMMDD'):
+    with pytest.raises(ValueError, match='map_source_date.*YYYYMMDD.*or null'):
         PollingModelConfig.load_config(config_path)
 
 
@@ -174,7 +174,7 @@ def test_map_source_date_needs_driving(tmp_path):
 
 @pytest.mark.parametrize('yaml_value', ['20250101', 20250101])
 def test_map_source_date_rejects_the_label_for_an_unknown_map(tmp_path, yaml_value):
-    '''The database labels old sets with 20250101. It is not the date of a map, so a config leaves the date empty.'''
+    '''The database labels old sets with 20250101. It is not the date of a map, so a config uses null.'''
     config_path = _write_config(tmp_path, overrides={'map_source_date': yaml_value})
-    with pytest.raises(ValueError, match='not the date of a map'):
+    with pytest.raises(ValueError, match='not the date of a map. Set map_source_date to null'):
         PollingModelConfig.load_config(config_path)

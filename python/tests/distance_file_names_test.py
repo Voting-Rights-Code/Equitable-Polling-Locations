@@ -23,6 +23,7 @@ from python.utils import (
 LOCATION = 'testing'
 OLD_MAP = '20250601'
 NEW_MAP = '20260618'
+UNDATED_HINT = 'There are also distances with no map date. To use those, set map_source_date to null.'
 
 
 @pytest.fixture
@@ -66,9 +67,6 @@ def test_raw_driving_file_name(map_date, expected):
 def test_find_local_map_dates_looks_at_raw_and_finished_files(data_folders):
     '''The dates come from both folders, without repeats. Only exact names count.'''
     driving_dir, polling_dir = data_folders
-    (driving_dir / 'testing_driving_distances.csv').touch()
-    assert find_local_map_dates('2020', LOCATION, False) == []
-
     (driving_dir / f'testing_driving_distances_{NEW_MAP}.csv').touch()
     (driving_dir / f'testing_driving_distances_{NEW_MAP}_copy.csv').touch()
     (driving_dir / f'testing_driving_distances_{OLD_MAP}.csv').touch()
@@ -76,6 +74,18 @@ def test_find_local_map_dates_looks_at_raw_and_finished_files(data_folders):
     (polling_dir / 'testing_driving_distances_2010_20270101.csv').touch()
     (polling_dir / 'testing_driving_distances_2020_20270101_log.csv').touch()
     assert find_local_map_dates('2020', LOCATION, False) == [OLD_MAP, NEW_MAP]
+
+
+@pytest.mark.parametrize('folder_index, file_name', [
+    (0, 'testing_driving_distances.csv'), (1, 'testing_driving_distances_2020.csv'),
+])
+def test_find_local_map_dates_lists_a_file_with_no_date_as_none(data_folders, folder_index, file_name):
+    '''A raw file or a finished file with no date in its name gives None, before the dates.'''
+    (data_folders[folder_index] / file_name).touch()
+    assert find_local_map_dates('2020', LOCATION, False) == [None]
+
+    (data_folders[0] / f'testing_driving_distances_{NEW_MAP}.csv').touch()
+    assert find_local_map_dates('2020', LOCATION, False) == [None, NEW_MAP]
 
 
 def test_find_local_map_dates_without_folders(tmp_path, monkeypatch):
@@ -123,20 +133,22 @@ def test_local_run_uses_only_the_map_of_its_config(
 @pytest.mark.parametrize('map_date, file_dates, listed_dates', [
     (None, [OLD_MAP, NEW_MAP], f'{OLD_MAP}, {NEW_MAP}'),
     (OLD_MAP, [None, NEW_MAP], NEW_MAP),
+    (OLD_MAP, [None], 'none'),
     (OLD_MAP, [], 'none'),
 ])
 def test_local_run_stops_without_the_map_of_its_config(
     data_folders, testing_config_driving, map_date, file_dates, listed_dates,
 ):
-    '''A run does not use another map. The error lists the dates to choose from.'''
+    '''A run does not use another map. The error lists the dates to choose from, and mentions undated distances.'''
     driving_dir, polling_dir = data_folders
     for file_date in file_dates:
         write_raw_file(driving_dir, file_date, 0)
     config = copy.copy(testing_config_driving)
     config.map_source_date = map_date
 
-    with pytest.raises(ValueError, match=f'Map dates found: {listed_dates}'):
+    with pytest.raises(ValueError, match=f'Map dates found: {listed_dates}\\.') as error_info:
         _ = ModelRun(config).run_setup
+    assert (UNDATED_HINT in str(error_info.value)) is (None in file_dates)
     assert not list(polling_dir.glob('testing_driving*'))
 
 
@@ -173,16 +185,19 @@ def test_database_run_saves_the_download_under_the_map_date_of_its_config(data_f
     assert get_distance_data(**arguments, query=None).distance_df['distance_m'].tolist() == [1.0]
 
 
-def test_database_run_stops_without_the_map_of_its_config(data_folders, testing_config_driving):
-    '''The error lists the dates that the database has. The database is a stand-in.'''
+@pytest.mark.parametrize('undated', [[], [None]])
+def test_database_run_stops_without_the_map_of_its_config(data_folders, testing_config_driving, undated):
+    '''The error lists the dates that the database has, and mentions undated distances. The database is a stand-in.'''
     del data_folders
     config = copy.copy(testing_config_driving)
     config.data_source = 'db'
+    config.map_source_date = '20200101'
     model_run = ModelRun(config)
     model_run.__dict__['_query'] = SimpleNamespace(
         get_distance_data_set=lambda *_args, **_kwargs: None,
-        find_map_source_dates=lambda *_args: [OLD_MAP, NEW_MAP],
+        find_map_source_dates=lambda *_args: undated + [OLD_MAP, NEW_MAP],
     )
 
-    with pytest.raises(ValueError, match=f'Map dates found: {OLD_MAP}, {NEW_MAP}'):
+    with pytest.raises(ValueError, match=f'Map dates found: {OLD_MAP}, {NEW_MAP}\\.') as error_info:
         _ = model_run.run_setup
+    assert (UNDATED_HINT in str(error_info.value)) is bool(undated)

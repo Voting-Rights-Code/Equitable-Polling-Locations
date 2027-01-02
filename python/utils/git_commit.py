@@ -77,8 +77,9 @@ def get_run_commit_hash(allow_uncommitted: bool=False, repo_root: str=PROJECT_RO
     if not allow_uncommitted:
         raise RunRecordError(
             f'These files in {CODE_FOLDER}/ have uncommitted changes:\n{uncommitted_changes}\n'
-            'Commit them, so that the database records the code of this run. To test code that is not committed, '
-            'use -o csv to write local files, or --allow-uncommitted to write to a scratch database.'
+            'Commit and push them, so that the database records the code of this run, and other people can find it. '
+            'To test code that is not committed, use -o csv to write local files, or --allow-uncommitted to write to '
+            'a scratch database.'
         )
 
     return commit_hash + UNCOMMITTED_SUFFIX

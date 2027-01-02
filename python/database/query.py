@@ -525,9 +525,10 @@ class Query:
         ).order_by(desc(models.DistanceDataSet.created_at)).all()
 
 
-    def find_map_source_dates(self, census_year: str, location: str, log_distance: bool) -> List[str]:
+    def find_map_source_dates(self, census_year: str, location: str, log_distance: bool) -> List[str | None]:
         '''List the map dates (YYYYMMDD) that a driving config could ask for, oldest first.
 
+        None comes before them if there are distances whose map is not known.
         Only for the error message of a run that does not find its map. No run chooses a map from this list.
         '''
         rows = self.get_session().query(models.DrivingDistancesSet.map_source_date).join(
@@ -537,9 +538,10 @@ class Query:
             models.DistanceDataSet.census_year == census_year,
             models.DistanceDataSet.location == location,
             models.DistanceDataSet.log_distance == log_distance,
-            models.DrivingDistancesSet.map_source_date != UNKNOWN_MAP_SOURCE_DATE,
         ).distinct().all()
-        return sorted(row.map_source_date for row in rows)
+        dates = {row.map_source_date for row in rows}
+        undated = [None] if UNKNOWN_MAP_SOURCE_DATE in dates else []
+        return undated + sorted(dates - {UNKNOWN_MAP_SOURCE_DATE})
 
 
     def get_distance_data(

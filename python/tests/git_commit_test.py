@@ -90,13 +90,14 @@ def test_clean_checkout_returns_the_head_commit(repo_root):
 @EVERY_KIND_OF_CHANGE
 @pytest.mark.parametrize('path', PYTHON_FOLDER_PATHS)
 def test_uncommitted_file_in_python_stops(repo_root, make_change, path):
-    ''' Any kind of change to any file in python/ raises an error that names the file and the flag. '''
+    ''' Any kind of change to any file in python/ raises an error that names the file, the remedy and the flag. '''
     make_change(repo_root, path)
 
     with pytest.raises(RunRecordError) as error_info:
         get_run_commit_hash(repo_root=str(repo_root))
 
     assert path in str(error_info.value)
+    assert 'Commit and push them' in str(error_info.value)
     assert '--allow-uncommitted' in str(error_info.value)
 
 
