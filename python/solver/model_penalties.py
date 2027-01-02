@@ -54,7 +54,7 @@ class PenalizeModel:
     @functools.cached_property
     def selected_sites(self) -> Set:
         ''' A set of ids of the destinations from the model run results '''
-        return set(self._result_df.id_dest)
+        return set(self._result_df[DISTANCE_ID_DEST])
 
 
     @functools.cached_property
@@ -207,7 +207,7 @@ class PenalizeModel:
 
     @functools.cached_property
     def selected_penalized_result_sites(self) -> Set:
-        return set(self.penalized_result_df.id_dest)
+        return set(self.penalized_result_df[DISTANCE_ID_DEST])
 
 
     @functools.cached_property

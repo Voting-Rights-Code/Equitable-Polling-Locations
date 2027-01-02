@@ -14,7 +14,9 @@ import os
 
 from python.solver import model_factory, model_results
 from python.solver.constants import (
-    DISTANCE_DISTANCE_TYPE, DISTANCE_TYPE_HAVERSINE_DISTANCE, DISTANCE_WEIGHTED_DIST, RESULT_KP_FACTOR,
+    DISTANCE_DEST_TYPE, DISTANCE_DEST_TYPE_POLLING, DISTANCE_DISTANCE, DISTANCE_DISTANCE_TYPE, DISTANCE_ID_DEST,
+    DISTANCE_ID_ORIG, DISTANCE_TOTAL_POPULATION, DISTANCE_TYPE_HAVERSINE_DISTANCE, DISTANCE_WEIGHTED_DIST,
+    DOMAIN_WEIGHTED_DIST, RESULT_AVG_DIST, RESULT_KP_FACTOR, RESULT_MATCHING, RESULT_Y_EDE,
 )
 from python.solver.model_results import compute_kp_score
 from python.solver.model_run import ModelRun
@@ -28,9 +30,9 @@ logger = logging.getLogger(__name__)
 def load_kp_factor_data(path: str) -> pd.DataFrame:
     """Load the KP factor data from the test file."""
     dtype_spec = {
-        'id_orig': 'string',
-        'id_dest': 'string',
-        'kp_factor': np.float64,
+        DISTANCE_ID_ORIG: 'string',
+        DISTANCE_ID_DEST: 'string',
+        RESULT_KP_FACTOR: np.float64,
     }
     return pd.read_csv(path, dtype=dtype_spec)
 
@@ -41,7 +43,7 @@ def test_alpha_min(alpha_min):
 
 def test_kp_factor(alpha_min, clean_distances_df, testing_config_base):
     distances_kp = clean_distances_df.copy()
-    distances_kp['kp_factor'] = round(
+    distances_kp[RESULT_KP_FACTOR] = round(
         model_factory.compute_kp_factor(
             testing_config_base,
             alpha_min,
@@ -50,21 +52,23 @@ def test_kp_factor(alpha_min, clean_distances_df, testing_config_base):
         6,
     )
 
-    distances_kp = distances_kp.sort_values(by=['id_orig', 'id_dest'])
+    distances_kp = distances_kp.sort_values(by=[DISTANCE_ID_ORIG, DISTANCE_ID_DEST])
 
     fixed_test_data = load_kp_factor_data(TEST_KP_FACTOR) #data from R code
-    fixed_test_data.kp_factor = round(fixed_test_data.kp_factor, 6)
-    fixed_test_data = fixed_test_data.sort_values(by=['id_orig', 'id_dest'])
+    fixed_test_data[RESULT_KP_FACTOR] = round(fixed_test_data[RESULT_KP_FACTOR], 6)
+    fixed_test_data = fixed_test_data.sort_values(by=[DISTANCE_ID_ORIG, DISTANCE_ID_DEST])
 
-    compare = distances_kp.merge(fixed_test_data, how = 'outer', on=['id_orig', 'id_dest'])
-    compare = compare.sort_values(by=['id_orig', 'id_dest'])
+    compare = distances_kp.merge(fixed_test_data, how = 'outer', on=[DISTANCE_ID_ORIG, DISTANCE_ID_DEST])
+    compare = compare.sort_values(by=[DISTANCE_ID_ORIG, DISTANCE_ID_DEST])
 
-    assert compare.kp_factor_x.equals(compare.kp_factor_y)
+    assert compare[f'{RESULT_KP_FACTOR}_x'].equals(compare[f'{RESULT_KP_FACTOR}_y'])
 
 
 def test_compute_kp_score_with_beta_zero_is_the_mean_distance(clean_distances_df):
     '''With beta 0, the score is the mean distance, weighted by population.'''
-    expected_mean = np.average(clean_distances_df['distance'], weights=clean_distances_df['population'])
+    expected_mean = np.average(
+        clean_distances_df[DISTANCE_DISTANCE], weights=clean_distances_df[DISTANCE_TOTAL_POPULATION],
+    )
 
     assert compute_kp_score(clean_distances_df, 0) == pytest.approx(expected_mean)
 
@@ -84,7 +88,9 @@ def test_max_new_constraint(potential_precincts, open_precincts, testing_config_
 
 def test_min_old_constraint(clean_distances_df, open_precincts, potential_precincts, testing_config_base):
     #number of old precincts more than minpctold of old polls
-    old_polls = len(clean_distances_df[clean_distances_df.location_type == 'polling'])
+    is_old_poll = clean_distances_df[DISTANCE_DEST_TYPE] == DISTANCE_DEST_TYPE_POLLING
+    old_polls = clean_distances_df[is_old_poll][DISTANCE_ID_DEST].nunique()
+    assert old_polls > 0
     old_precincts = open_precincts.difference(potential_precincts)
     assert len(old_precincts) >= testing_config_base.minpctold*old_polls
 
@@ -94,7 +100,7 @@ def test_res_assigned(polling_model, clean_distances_df):
     #Note: ignoring the radius calculation here
     matched_residences = {key[0] for key in polling_model.matching if polling_model.matching[key].value ==1}
 
-    all_residences = set(clean_distances_df.id_orig.unique())
+    all_residences = set(clean_distances_df[DISTANCE_ID_ORIG].unique())
 
     assert matched_residences == all_residences
 
@@ -113,13 +119,13 @@ def test_capacity(polling_model, clean_distances_df, total_population, testing_c
         for key in polling_model.matching
         if polling_model.matching[key].value ==1
     ]
-    matching_df = pd.DataFrame(matching_list, columns = ['id_orig', 'id_dest', 'matching'])
+    matching_df = pd.DataFrame(matching_list, columns = [DISTANCE_ID_ORIG, DISTANCE_ID_DEST, RESULT_MATCHING])
 
     #merge with clean_distances_df
-    result_df = pd.merge(clean_distances_df, matching_df, on = ['id_orig', 'id_dest'])
-    dest_pop_df = result_df[['id_dest', 'population']].groupby('id_dest').agg('sum')
+    result_df = pd.merge(clean_distances_df, matching_df, on = [DISTANCE_ID_ORIG, DISTANCE_ID_DEST])
+    dest_pop_df = result_df[[DISTANCE_ID_DEST, DISTANCE_TOTAL_POPULATION]].groupby(DISTANCE_ID_DEST).agg('sum')
     # pylint: disable-next=line-too-long
-    assert all(dest_pop_df.population <=(testing_config_base.capacity*total_population/testing_config_base.precincts_open))
+    assert all(dest_pop_df[DISTANCE_TOTAL_POPULATION] <=(testing_config_base.capacity*total_population/testing_config_base.precincts_open))
 
 
 def test_result_df_has_no_weighted_dist_or_kp_factor(testing_config_base):
@@ -138,7 +144,7 @@ def test_result_df(testing_config_base):
     file_name = testing_config_base.location + '.' + testing_config_base.config_name + '_results.csv'
     file_result_data = pd.read_csv(os.path.join(TESTING_RESULTS_DIR, file_name), index_col = 0)
     #convert ints to str for consistency
-    file_result_data['id_orig'] = file_result_data['id_orig'].astype(str)
+    file_result_data[DISTANCE_ID_ORIG] = file_result_data[DISTANCE_ID_ORIG].astype(str)
 
     pd.testing.assert_frame_equal(left=test_result_data, right=file_result_data, check_exact=True)
 
@@ -152,10 +158,10 @@ def test_precinct_dist_df(testing_config_base):
     file_precinct_dist_data = pd.read_csv(os.path.join(TESTING_RESULTS_DIR, file_name), index_col= 0).reset_index()
 
     #round to rid floating point errors
-    test_precinct_dist_data['weighted_dist'] = test_precinct_dist_data['weighted_dist'].round(9)
-    test_precinct_dist_data['avg_dist'] = test_precinct_dist_data['avg_dist'].round(9)
-    file_precinct_dist_data['weighted_dist'] = file_precinct_dist_data['weighted_dist'].round(9)
-    file_precinct_dist_data['avg_dist'] = file_precinct_dist_data['avg_dist'].round(9)
+    test_precinct_dist_data[DOMAIN_WEIGHTED_DIST] = test_precinct_dist_data[DOMAIN_WEIGHTED_DIST].round(9)
+    test_precinct_dist_data[RESULT_AVG_DIST] = test_precinct_dist_data[RESULT_AVG_DIST].round(9)
+    file_precinct_dist_data[DOMAIN_WEIGHTED_DIST] = file_precinct_dist_data[DOMAIN_WEIGHTED_DIST].round(9)
+    file_precinct_dist_data[RESULT_AVG_DIST] = file_precinct_dist_data[RESULT_AVG_DIST].round(9)
     pd.testing.assert_frame_equal(left=test_precinct_dist_data, right=file_precinct_dist_data, check_exact=True)
 
 def test_residence_dist_df(testing_config_base):
@@ -167,13 +173,13 @@ def test_residence_dist_df(testing_config_base):
     file_residence_dist_data = pd.read_csv(os.path.join(TESTING_RESULTS_DIR, file_name), index_col= 0).reset_index()
 
     #convert ints to str for consistency
-    file_residence_dist_data['id_orig'] = file_residence_dist_data['id_orig'].astype(str)
+    file_residence_dist_data[DISTANCE_ID_ORIG] = file_residence_dist_data[DISTANCE_ID_ORIG].astype(str)
     #round to rid floating point errors
-    test_residence_dist_data['weighted_dist'] = test_residence_dist_data['weighted_dist'].round(9)
-    test_residence_dist_data['avg_dist'] = test_residence_dist_data['avg_dist'].round(9)
+    test_residence_dist_data[DOMAIN_WEIGHTED_DIST] = test_residence_dist_data[DOMAIN_WEIGHTED_DIST].round(9)
+    test_residence_dist_data[RESULT_AVG_DIST] = test_residence_dist_data[RESULT_AVG_DIST].round(9)
 
-    file_residence_dist_data['weighted_dist'] = file_residence_dist_data['weighted_dist'].round(9)
-    file_residence_dist_data['avg_dist'] = file_residence_dist_data['avg_dist'].round(9)
+    file_residence_dist_data[DOMAIN_WEIGHTED_DIST] = file_residence_dist_data[DOMAIN_WEIGHTED_DIST].round(9)
+    file_residence_dist_data[RESULT_AVG_DIST] = file_residence_dist_data[RESULT_AVG_DIST].round(9)
 
     pd.testing.assert_frame_equal(left=test_residence_dist_data, right=file_residence_dist_data, check_exact=True)
 
@@ -185,11 +191,11 @@ def test_ede_df(testing_config_base):
     file_edes_data = pd.read_csv(os.path.join(TESTING_RESULTS_DIR, file_name), index_col= 0)
 
     #round to rid floating point errors
-    test_edes_data['y_EDE'] = test_edes_data['y_EDE'].round(9)
-    test_edes_data['avg_dist'] = test_edes_data['avg_dist'].round(9)
+    test_edes_data[RESULT_Y_EDE] = test_edes_data[RESULT_Y_EDE].round(9)
+    test_edes_data[RESULT_AVG_DIST] = test_edes_data[RESULT_AVG_DIST].round(9)
 
-    file_edes_data['y_EDE'] = file_edes_data['y_EDE'].round(9)
-    file_edes_data['avg_dist'] = file_edes_data['avg_dist'].round(9)
+    file_edes_data[RESULT_Y_EDE] = file_edes_data[RESULT_Y_EDE].round(9)
+    file_edes_data[RESULT_AVG_DIST] = file_edes_data[RESULT_AVG_DIST].round(9)
 
     pd.testing.assert_frame_equal(left=test_edes_data, right=file_edes_data, check_exact=True)
 
@@ -246,15 +252,15 @@ def test_fixed_capacity(
         if fixed_capacity_polling_model.matching[key].value == 1
     ]
     matching_df = pd.DataFrame(
-        matching_list, columns=['id_orig', 'id_dest', 'matching'],
+        matching_list, columns=[DISTANCE_ID_ORIG, DISTANCE_ID_DEST, RESULT_MATCHING],
     )
     result_df = pd.merge(
-        clean_distances_df, matching_df, on=['id_orig', 'id_dest'],
+        clean_distances_df, matching_df, on=[DISTANCE_ID_ORIG, DISTANCE_ID_DEST],
     )
-    dest_pop_df = result_df[['id_dest', 'population']].groupby('id_dest').agg('sum')
+    dest_pop_df = result_df[[DISTANCE_ID_DEST, DISTANCE_TOTAL_POPULATION]].groupby(DISTANCE_ID_DEST).agg('sum')
     per_site_cap = (
         testing_config_fixed_capacity.capacity
         * total_population
         / testing_config_fixed_capacity.fixed_capacity_site_number
     )
-    assert all(dest_pop_df.population <= per_site_cap)
+    assert all(dest_pop_df[DISTANCE_TOTAL_POPULATION] <= per_site_cap)

@@ -417,7 +417,7 @@ def build_distance_data(
     all_locations[POT_LOC_LATITUDE] = pd.to_numeric(all_locations[POT_LOC_LATITUDE])
     all_locations[POT_LOC_LONGITUDE] = pd.to_numeric(all_locations[POT_LOC_LONGITUDE])
 
-    if len(all_locations.Location) != len(set(all_locations.Location)):
+    if len(all_locations[POT_LOC_LOCATION]) != len(set(all_locations[POT_LOC_LOCATION])):
         raise ValueError('Non-unique names in Location column. This will cause errors later.')
 
     #####
@@ -461,7 +461,9 @@ def build_distance_data(
     else:
         # driving == false so calculate haversine distances instead of using driving distances
         distance_df[DISTANCE_DISTANCE_M] = distance_df.apply(
-            lambda row: haversine((row.orig_lat, row.orig_lon), (row.dest_lat, row.dest_lon)),
+            lambda row: haversine(
+                (row[DISTANCE_ORIG_LAT], row[DISTANCE_ORIG_LON]), (row[DISTANCE_DEST_LAT], row[DISTANCE_DEST_LON]),
+            ),
             axis=1,
         ) * 1000
 
@@ -830,7 +832,9 @@ def filter_distance_data(config: PollingModelConfig, distance_df: pd.DataFrame, 
         bad_location_list = config.bad_types
 
     polling_location_types = set(
-        filtered_distance_df[filtered_distance_df.dest_type == DISTANCE_DEST_TYPE_POLLING][DISTANCE_LOCATION_TYPE]
+        filtered_distance_df[
+            filtered_distance_df[DISTANCE_DEST_TYPE] == DISTANCE_DEST_TYPE_POLLING
+        ][DISTANCE_LOCATION_TYPE]
     )
 
     for year in year_list:

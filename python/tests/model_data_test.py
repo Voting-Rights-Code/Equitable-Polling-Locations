@@ -11,8 +11,9 @@ import pytest
 
 from python.solver import model_data
 from python.solver.constants import (
-    DISTANCE_DISTANCE, DISTANCE_DISTANCE_M, DISTANCE_DISTANCE_TYPE, DISTANCE_DURATION_S, DISTANCE_ID_ORIG,
-    DISTANCE_ID_DEST, DISTANCE_ORIG_LAT, DISTANCE_SOURCE,
+    CEN20_GEO_ID, DISTANCE_DEST_TYPE, DISTANCE_DISTANCE, DISTANCE_DISTANCE_M, DISTANCE_DISTANCE_TYPE,
+    DISTANCE_DURATION_S, DISTANCE_ID_ORIG, DISTANCE_ID_DEST, DISTANCE_LOCATION_TYPE, DISTANCE_ORIG_LAT,
+    DISTANCE_ORIG_LON, DISTANCE_SOURCE, DISTANCE_SOURCE_DRIVING, DISTANCE_SOURCE_HAVERSINE, POT_LOC_LOCATION,
 )
 from python.solver.model_config import PollingModelConfig
 from python.solver.model_data import _log_transform_metric_columns, apply_metric, insert_driving_distances
@@ -52,13 +53,13 @@ def test_build_distance_data_locations(testing_config_driving, location_df_with_
     # Get the blockgroup to get the expected Locations
     blockgroup = model_data.get_blockgroup_gdf(testing_config_driving.census_year, TEST_LOCATION)
 
-    expected_id_orig = demographics_block_df['GEO_ID'].unique().tolist()
-    expected_id_dest = potential_locations_df['Location'].unique().tolist() + blockgroup['Location'].unique().tolist()
+    expected_id_orig = demographics_block_df[CEN20_GEO_ID].unique().tolist()
+    expected_id_dest = potential_locations_df[POT_LOC_LOCATION].unique().tolist() + blockgroup[POT_LOC_LOCATION].unique().tolist()
 
     expected_permutations = set(product(expected_id_orig, expected_id_dest))
 
     # Check that the built locations contain all the expected id_orig and id_dest pairs
-    actual_permutations = set(location_df_with_driving[['id_orig', 'id_dest']].apply(tuple, axis=1)) #.drop_duplicates())
+    actual_permutations = set(location_df_with_driving[[DISTANCE_ID_ORIG, DISTANCE_ID_DEST]].apply(tuple, axis=1)) #.drop_duplicates())
 
     assert actual_permutations == expected_permutations, (
         f'Permutations mismatch.\n'
@@ -66,8 +67,8 @@ def test_build_distance_data_locations(testing_config_driving, location_df_with_
         f'Unexpected permutations: {actual_permutations - expected_permutations}'
     )
 
-    assert location_df_with_driving['orig_lat'].notna().all(), 'orig_lat should not have null values'
-    assert location_df_with_driving['orig_lon'].notna().all(), 'orig_lon should not have null values'
+    assert location_df_with_driving[DISTANCE_ORIG_LAT].notna().all(), 'orig_lat should not have null values'
+    assert location_df_with_driving[DISTANCE_ORIG_LON].notna().all(), 'orig_lon should not have null values'
 
 
 def test_build_distance_data_haversine_source(testing_config_base, tmp_path):
@@ -102,25 +103,25 @@ def test_build_distance_data_driving_distances(testing_config_driving, location_
         TEST_LOCATION,
     )
 
-    loc_df_subset = location_df_with_driving[['id_orig', 'id_dest', 'distance_m']]
-    drive_df_subset = driving_distances_df[['id_orig', 'id_dest', 'distance_m']]
+    loc_df_subset = location_df_with_driving[[DISTANCE_ID_ORIG, DISTANCE_ID_DEST, DISTANCE_DISTANCE_M]]
+    drive_df_subset = driving_distances_df[[DISTANCE_ID_ORIG, DISTANCE_ID_DEST, DISTANCE_DISTANCE_M]]
 
     merged_df = pd.merge(
         loc_df_subset,
         drive_df_subset,
-        on=['id_orig', 'id_dest'],
+        on=[DISTANCE_ID_ORIG, DISTANCE_ID_DEST],
         how='left',
         suffixes=('_loc', '_drive') # Add suffixes to distinguish distance_m columns
     )
 
-    comparable_df = merged_df.dropna(subset=['distance_m_loc', 'distance_m_drive'])
+    comparable_df = merged_df.dropna(subset=[f'{DISTANCE_DISTANCE_M}_loc', f'{DISTANCE_DISTANCE_M}_drive'])
 
     mismatches = []
     for _, row in comparable_df.iterrows():
-        orig = row['id_orig']
-        dest = row['id_dest']
-        dist_loc = row['distance_m_loc']
-        dist_drive = row['distance_m_drive']
+        orig = row[DISTANCE_ID_ORIG]
+        dest = row[DISTANCE_ID_DEST]
+        dist_loc = row[f'{DISTANCE_DISTANCE_M}_loc']
+        dist_drive = row[f'{DISTANCE_DISTANCE_M}_drive']
 
         # pytest.approx handles floating point comparisons with a tolerance
         if not dist_loc == pytest.approx(dist_drive):
@@ -139,12 +140,12 @@ def test_build_distance_data_column_output(location_df_with_driving):
     from_csv = model_data.load_driving_distances_csv(TESTING_DRIVING_DISTANCES_PATH)
 
     # Select 'id_orig' and 'id_dest' and 'distance_m' from build_distance_data to compare
-    df = location_df_with_driving[['id_orig', 'id_dest', 'distance_m']]
+    df = location_df_with_driving[[DISTANCE_ID_ORIG, DISTANCE_ID_DEST, DISTANCE_DISTANCE_M]]
 
     #merge for comparison
-    merged_data = pd.merge(from_csv, df, on = ['id_orig', 'id_dest'], suffixes = ('_from_csv', '_from_test' ))
+    merged_data = pd.merge(from_csv, df, on = [DISTANCE_ID_ORIG, DISTANCE_ID_DEST], suffixes = ('_from_csv', '_from_test' ))
 
-    divergence = merged_data[merged_data['distance_m_from_csv'] != merged_data['distance_m_from_test']]
+    divergence = merged_data[merged_data[f'{DISTANCE_DISTANCE_M}_from_csv'] != merged_data[f'{DISTANCE_DISTANCE_M}_from_test']]
 
     assert divergence.shape[0] == 0, (f'the following origin, destination pairs have differing distances in the test and stored dataframes: {divergence}')
 
@@ -155,19 +156,19 @@ def _working_frame(config, distance_df):
 
 def test_clean_data(testing_config_driving, location_df_with_driving):
     working_df = _working_frame(testing_config_driving, location_df_with_driving)
-    bad_types_df = location_df_with_driving[location_df_with_driving['location_type'].isin(testing_config_driving.bad_types)]
+    bad_types_df = location_df_with_driving[location_df_with_driving[DISTANCE_LOCATION_TYPE].isin(testing_config_driving.bad_types)]
     num_bad_types = len(bad_types_df)
     assert num_bad_types > 0, (
         'Test data should have some bad types, but found none.'
     )
 
-    driving_locations_results_dest_types = location_df_with_driving['dest_type'].unique()
+    driving_locations_results_dest_types = location_df_with_driving[DISTANCE_DEST_TYPE].unique()
     print('driving_locations_results_dest_types')
     print(driving_locations_results_dest_types)
 
     # Check that clean_data removes bad types when for_alpha is False
     cleaned_data_df = model_data.filter_distance_data(testing_config_driving, working_df, False)
-    cleaned_data_bad_types_df = cleaned_data_df[cleaned_data_df['location_type'].isin(testing_config_driving.bad_types)]
+    cleaned_data_bad_types_df = cleaned_data_df[cleaned_data_df[DISTANCE_LOCATION_TYPE].isin(testing_config_driving.bad_types)]
     num_cleaned_bad_types = len(cleaned_data_bad_types_df)
 
     assert num_cleaned_bad_types == 0, (
@@ -176,22 +177,22 @@ def test_clean_data(testing_config_driving, location_df_with_driving):
 
     # Check that clean_data with alpha set to true removes all location_types that contain 'Potential' or 'centroid'
     cleaned_data_with_alpha_df = model_data.filter_distance_data(testing_config_driving, working_df, True)
-    unique_location_types = cleaned_data_with_alpha_df['location_type'].unique()
+    unique_location_types = cleaned_data_with_alpha_df[DISTANCE_LOCATION_TYPE].unique()
 
     assert not any('Potential' in s or 'centroid' in s for s in unique_location_types), (
         f'Unexpected locations from clean_data with alpha set to true should not return locations that contain "Potential" or "centroid" in location_type: {unique_location_types}'
     )
 
-    driving_locations_results_dest_types = set(location_df_with_driving['dest_type'].unique().tolist())
+    driving_locations_results_dest_types = set(location_df_with_driving[DISTANCE_DEST_TYPE].unique().tolist())
     assert driving_locations_results_dest_types == set(['potential', 'polling', 'bg_centroid']), (
         "Expected 'potential', 'polling', and 'bg_centroid' to be in location data for test to continue"
     )
 
-    cleaned_data_dest_types = cleaned_data_df['dest_type'].unique().tolist()
+    cleaned_data_dest_types = cleaned_data_df[DISTANCE_DEST_TYPE].unique().tolist()
     assert cleaned_data_dest_types == ['potential', 'polling']
 
 
-    cleaned_data_with_alpha_dest_types = cleaned_data_with_alpha_df['dest_type'].unique().tolist()
+    cleaned_data_with_alpha_dest_types = cleaned_data_with_alpha_df[DISTANCE_DEST_TYPE].unique().tolist()
     assert cleaned_data_with_alpha_dest_types == ['polling']
 
     # Year filter: every requested year must appear as a substring in at least
@@ -202,7 +203,7 @@ def test_clean_data(testing_config_driving, location_df_with_driving):
     # fixture later gains year-distinct location_types.
     for year_str in testing_config_driving.year:
         matching = cleaned_data_df[
-            cleaned_data_df['location_type'].str.contains(year_str, regex=False)
+            cleaned_data_df[DISTANCE_LOCATION_TYPE].str.contains(year_str, regex=False)
         ]
         assert len(matching) > 0, (
             f'Expected at least one cleaned-data row with location_type '
@@ -367,7 +368,8 @@ def test_apply_metric_keeps_the_column_position():
     '''distance and distance_type take the places of the columns that they come from.'''
     config = _driving_config('driving_distance')
     df = pd.DataFrame({
-        DISTANCE_ID_ORIG: ['a'], DISTANCE_DISTANCE_M: [100.0], DISTANCE_SOURCE: ['driving'], DISTANCE_ID_DEST: ['b'],
+        DISTANCE_ID_ORIG: ['a'], DISTANCE_DISTANCE_M: [100.0], DISTANCE_SOURCE: [DISTANCE_SOURCE_DRIVING],
+        DISTANCE_ID_DEST: ['b'],
     })
 
     result = apply_metric(config, df)
@@ -378,7 +380,7 @@ def test_apply_metric_keeps_the_column_position():
 def test_apply_metric_haversine_without_duration_column():
     '''A haversine frame has no duration_s column; apply_metric still works.'''
     config = _driving_config('haversine')
-    df = pd.DataFrame({DISTANCE_DISTANCE_M: [100.0], DISTANCE_SOURCE: ['haversine']})
+    df = pd.DataFrame({DISTANCE_DISTANCE_M: [100.0], DISTANCE_SOURCE: [DISTANCE_SOURCE_HAVERSINE]})
 
     result = apply_metric(config, df)
 
@@ -433,7 +435,7 @@ def test_apply_metric_raises_when_duration_missing():
     config = _driving_config('driving_time')
     df = pd.DataFrame({DISTANCE_DISTANCE_M: [100.0]})
 
-    with pytest.raises(ValueError, match='duration_s') as excinfo:
+    with pytest.raises(ValueError, match=DISTANCE_DURATION_S) as excinfo:
         apply_metric(config, df)
 
     # DB duration is supported now; the guard must not claim otherwise.
@@ -535,7 +537,7 @@ def test_build_distance_data_log_replaces_zero_distance(testing_config_driving, 
 
     distance_df = pd.read_csv(output_path, index_col=0)
     assert len(distance_df) > 0
-    assert distance_df['distance_m'].tolist() == pytest.approx([math.log(0.001)] * len(distance_df))
+    assert distance_df[DISTANCE_DISTANCE_M].tolist() == pytest.approx([math.log(0.001)] * len(distance_df))
 
 
 def test_build_distance_data_log_transforms_duration(testing_config_driving, tmp_path, monkeypatch):
