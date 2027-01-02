@@ -85,10 +85,12 @@ def get_checked_map_date(state_slug: str) -> str | None:
 
     map_date = read_state_map_date(map_path)
     if map_date != graph_date:
+        shown_map_date = map_date or 'no date'
+        shown_graph_date = graph_date or 'no date'
         raise MapDateError(
             f'The state map and the routing graph for {state_slug} come from different maps.\n'
-            f'  state map:     {map_date or "no date"}  {map_path}\n'
-            f'  routing graph: {graph_date or "no date"}  {graph_dir}\n'
+            f'  state map:     {shown_map_date}  {map_path}\n'
+            f'  routing graph: {shown_graph_date}  {graph_dir}\n'
             'Stop ORS (ors_down_cli) and delete the routing graph folder. The next run builds a new graph from '
             'the state map. If the state map is the wrong one, delete it too. It is then cut again from the full '
             'US map.'

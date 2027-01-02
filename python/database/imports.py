@@ -80,8 +80,9 @@ def choose_map_source_date(location: str, found_dates: List[str], wanted: str | 
         problem = 'driving distances from more than one map'
     else:
         problem = 'no driving distances'
+    listed_dates = ', '.join(dates_by_name) or 'nothing'
     raise ValueError(
-        f'{location} has {problem}. Map dates found: {", ".join(dates_by_name) or "nothing"}. '
+        f'{location} has {problem}. Map dates found: {listed_dates}. '
         f'Give one of them with --map-source-date. "{NO_MAP_DATE}" means that the map is not known.'
     )
 
