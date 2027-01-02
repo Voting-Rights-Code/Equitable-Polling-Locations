@@ -28,8 +28,11 @@ def find_attribute_reads(source: str) -> list[tuple[int, str]]:
     for node in ast.walk(ast.parse(source)):
         if not isinstance(node, ast.Attribute) or node.attr not in COLUMN_NAMES:
             continue
-        # Pyomo models have parts with the same names as columns, for example model.matching
-        if ast.unparse(node.value).endswith('model'):
+        # Skip two kinds of object that are not data frames:
+        # - Solver model: name ends in "model", for example model.matching.
+        # - Database table: imported as "models", for example models.Result.id_dest.
+        owner = ast.unparse(node.value)
+        if owner.endswith('model') or owner.startswith('models.'):
             continue
         attribute_reads.append((node.lineno, ast.unparse(node)))
     return sorted(attribute_reads)
@@ -41,6 +44,7 @@ def find_attribute_reads(source: str) -> list[tuple[int, str]]:
     ('result_df[DISTANCE_ID_DEST]', []),
     ('polling_model.matching', []),
     ('config.driving', []),
+    ('models.Result.id_dest', []),
 ])
 def test_find_attribute_reads(source, expected):
     ''' Only a column that is read as an attribute is found. '''
